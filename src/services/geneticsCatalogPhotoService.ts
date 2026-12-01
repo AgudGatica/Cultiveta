@@ -113,6 +113,17 @@ export interface StorageStatusResult {
   message?: string;
 }
 
+/**
+ * Error de subida con el estado HTTP y el código del servidor, para que la carga por lote sepa si reintentar,
+ * seguir con la próxima foto o frenar (sesión vencida, sin permiso, almacenamiento caído).
+ */
+export function geneticsPhotoUploadError(message: string, status?: number, code?: string): Error {
+  const err = new Error(message) as Error & { status?: number; code?: string };
+  if (status !== undefined) err.status = status;
+  if (code) err.code = code;
+  return err;
+}
+
 class GeneticsCatalogPhotoService {
   private cache: Record<string, GeneticsCatalogPhoto> = {};
   private listeners: ((photos: Record<string, GeneticsCatalogPhoto>) => void)[] = [];
@@ -271,7 +282,7 @@ class GeneticsCatalogPhotoService {
     // 1. Validar archivo minuciosamente
     const validation = await validateGeneticsImageFile(file);
     if (!validation.valid) {
-      throw new Error(validation.error || 'Archivo de imagen no válido.');
+      throw geneticsPhotoUploadError(validation.error || 'Archivo de imagen no válido.', undefined, 'invalid/file');
     }
 
     const key = getGeneticsPhotoKey(seedBank, name);
@@ -279,7 +290,7 @@ class GeneticsCatalogPhotoService {
     // 2. Obtener token de autenticación
     const token = await authService.getIdToken();
     if (!token) {
-      throw new Error('Acceso no autorizado: Debes iniciar sesión como administrador.');
+      throw geneticsPhotoUploadError('Acceso no autorizado: Debes iniciar sesión como administrador.', 401, 'auth/no-session');
     }
 
     // 3. Empaquetar como multipart/form-data (PARTE E)
@@ -305,23 +316,26 @@ class GeneticsCatalogPhotoService {
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
       if (response.status === 503 || errorData?.code === 'storage/unavailable') {
-        const msg = errorData?.message || 'El almacenamiento de imágenes todavía no está habilitado.';
-        const err = new Error(msg);
-        (err as any).code = 'storage/unavailable';
-        throw err;
+        const msg = errorData?.message || errorData?.error || 'El almacenamiento de imágenes todavía no está habilitado.';
+        throw geneticsPhotoUploadError(msg, response.status, 'storage/unavailable');
       }
       if (response.status === 403) {
-        throw new Error('Acceso denegado: Se requieren permisos de creador/administrador para subir fotos.');
+        throw geneticsPhotoUploadError('Acceso denegado: Se requieren permisos de creador/administrador para subir fotos.', 403, errorData?.code);
       }
       if (response.status === 401) {
-        throw new Error('Acceso no autorizado: Sesión de administrador requerida.');
+        throw geneticsPhotoUploadError('Acceso no autorizado: Sesión de administrador requerida.', 401, errorData?.code);
       }
-      throw new Error(errorData?.error || errorData?.message || `Error del servidor (${response.status}) al guardar la fotografía.`);
+      throw geneticsPhotoUploadError(
+        errorData?.error || errorData?.message || `Error del servidor (${response.status}) al guardar la fotografía.`,
+        response.status,
+        errorData?.code
+      );
     }
 
     const resJson = await response.json();
     if (!resJson?.success || !resJson?.photo?.photoUrl || !resJson?.photo?.storagePath) {
-      throw new Error('La respuesta del servidor no confirmó la persistencia remota de la fotografía.');
+      // Respondió bien pero sin confirmar: se trata como una falla del servidor (se puede reintentar).
+      throw geneticsPhotoUploadError('La respuesta del servidor no confirmó la persistencia remota de la fotografía.', 502);
     }
 
     const savedRecord: GeneticsCatalogPhoto = resJson.photo;

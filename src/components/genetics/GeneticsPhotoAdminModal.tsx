@@ -15,8 +15,10 @@ import {
   Filter,
   Lock,
   Globe,
+  Images,
 } from 'lucide-react';
 import { GENETICS_DATABASE, PredefinedGenetic } from '../../data/predefinedGenetics';
+import { GeneticsPhotoBatchPanel } from './GeneticsPhotoBatchPanel';
 import {
   geneticsCatalogPhotoService,
   validateGeneticsImageFile,
@@ -67,6 +69,22 @@ export const GeneticsPhotoAdminModal: React.FC<GeneticsPhotoAdminModalProps> = (
   >('official-source');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Carga por lote (muchas fotos juntas)
+  const [isBatchOpen, setIsBatchOpen] = useState(false);
+  const [isBatchBusy, setIsBatchBusy] = useState(false);
+
+  const requestClose = () => {
+    if (
+      isBatchBusy &&
+      !window.confirm(
+        'Se están subiendo fotos. Si cerrás, se frena la carga (las que ya se subieron quedan). ¿Cerrar igual?'
+      )
+    ) {
+      return;
+    }
+    onClose();
+  };
 
   // Verificar estado de almacenamiento y suscribirse a las fotos oficiales
   useEffect(() => {
@@ -312,7 +330,7 @@ export const GeneticsPhotoAdminModal: React.FC<GeneticsPhotoAdminModalProps> = (
                   </span>
                 </div>
                 <p className="text-xs text-ink-muted mt-0.5">
-                  Cargá a mano la foto oficial de cada genética del catálogo
+                  Cargá la foto oficial de cada genética del catálogo, de a una o muchas juntas
                 </p>
               </div>
             </div>
@@ -321,7 +339,7 @@ export const GeneticsPhotoAdminModal: React.FC<GeneticsPhotoAdminModalProps> = (
           <button aria-label="Cerrar"
             type="button"
             id="close-admin-photo-modal-btn"
-            onClick={onClose}
+            onClick={requestClose}
             className="p-2 text-ink-subtle hover:text-ink rounded-xl hover:bg-line transition-colors cursor-pointer"
             title="Cerrar panel de administración"
           >
@@ -367,7 +385,17 @@ export const GeneticsPhotoAdminModal: React.FC<GeneticsPhotoAdminModalProps> = (
         )}
 
         {/* Contenido Principal */}
-        {selectedGeneticForUpload ? (
+        {isBatchOpen ? (
+          /* =========================================================================
+             SUBPANEL: CARGA POR LOTE (MUCHAS FOTOS JUNTAS)
+             ========================================================================= */
+          <GeneticsPhotoBatchPanel
+            catalogPhotos={catalogPhotos}
+            isStorageBlocked={isStorageBlocked}
+            onBack={() => setIsBatchOpen(false)}
+            onBusyChange={setIsBatchBusy}
+          />
+        ) : selectedGeneticForUpload ? (
           /* =========================================================================
              SUBPANEL: CARGA MANUAL Y PREVIEW DE LA GENÉTICA SELECCIONADA
              ========================================================================= */
@@ -661,6 +689,21 @@ export const GeneticsPhotoAdminModal: React.FC<GeneticsPhotoAdminModalProps> = (
                     ))}
                   </select>
                 </div>
+
+                {/* Carga por lote */}
+                <button
+                  type="button"
+                  id="open-batch-photo-upload-btn"
+                  onClick={() => {
+                    setFeedbackMessage(null);
+                    setIsBatchOpen(true);
+                  }}
+                  className="w-full sm:w-auto shrink-0 px-4 py-2.5 rounded-2xl bg-brand-deep hover:bg-brand-deep text-white text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer"
+                  title="Subir muchas fotos juntas, cada una con el nombre banco__genetica"
+                >
+                  <Images className="w-4 h-4" />
+                  <span>Cargar varias fotos</span>
+                </button>
               </div>
 
               {/* Filtro por Estado de Fotografía */}
@@ -836,7 +879,7 @@ export const GeneticsPhotoAdminModal: React.FC<GeneticsPhotoAdminModalProps> = (
               </span>
               <button
                 type="button"
-                onClick={onClose}
+                onClick={requestClose}
                 className="px-4 py-2 rounded-xl bg-line hover:bg-chip-line text-ink font-bold transition-all cursor-pointer"
               >
                 Cerrar

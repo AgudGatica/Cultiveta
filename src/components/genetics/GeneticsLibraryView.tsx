@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import { Genetics, Harvest, PhotoperiodType, DominanceType, FavoriteGenetic, UserProfile, GeneticsCatalogPhoto } from '../../types';
 import { GeneticsFormModal } from './GeneticsFormModal';
-import { GeneticsPhotoAdminModal } from './GeneticsPhotoAdminModal';
+import { LazyModal, lazyNamed } from '../common/LazyLoad';
 import { GeneticsCatalogRow, GeneticsShowcaseCard } from './GeneticsShowcaseCard';
 import { GENETICS_DATABASE, PredefinedGenetic } from '../../data/predefinedGenetics';
 import { geneticsService } from '../../services/geneticsService';
@@ -31,6 +31,9 @@ import { favoritesService, getGeneticsKey } from '../../services/favoritesServic
 import { geneticsCatalogPhotoService, getGeneticsPhotoKey } from '../../services/geneticsCatalogPhotoService';
 import { ADMIN_CONFIG } from '../../config/adminConfig';
 import { authService } from '../../services/authService';
+
+// Solo lo abre el administrador: se baja aparte, así nadie más descarga el panel de fotos (ni la carga por lote).
+const GeneticsPhotoAdminModal = lazyNamed(() => import('./GeneticsPhotoAdminModal'), 'GeneticsPhotoAdminModal');
 
 interface GeneticsLibraryViewProps {
   userId: string;
@@ -800,10 +803,12 @@ export const GeneticsLibraryView: React.FC<GeneticsLibraryViewProps> = ({
 
       {/* Admin Photo Management Modal (Solo Creador/Admin) */}
       {isAdminPhotoModalOpen && isAdminOrCreator && (
-        <GeneticsPhotoAdminModal
-          isOpen={isAdminPhotoModalOpen}
-          onClose={() => setIsAdminPhotoModalOpen(false)}
-        />
+        <LazyModal onClose={() => setIsAdminPhotoModalOpen(false)}>
+          <GeneticsPhotoAdminModal
+            isOpen={isAdminPhotoModalOpen}
+            onClose={() => setIsAdminPhotoModalOpen(false)}
+          />
+        </LazyModal>
       )}
     </div>
   );
