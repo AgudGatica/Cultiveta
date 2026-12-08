@@ -11,7 +11,7 @@ import {
   Sparkles,
   type LucideIcon,
 } from 'lucide-react';
-import type { Cultivation, CultivationTask, EnvironmentRecord, Indoor, Watering } from '../../types';
+import type { Cultivation, CultivationTask, EnvironmentRecord, Harvest, Indoor, Watering } from '../../types';
 import { taskService } from '../../services/taskService';
 import { selectTodayTasks } from '../../utils/cropCardInfo';
 import { formatFriendlyDate } from '../../utils/growthStageUtils';
@@ -27,6 +27,8 @@ interface TodayTasksCardProps {
   onTaskCompletedFeedback?: (message: string) => void;
   /** Para decir "Carpa 120 · 2 genéticas" y abrir el ambiente desde una tarea agrupada. */
   indoors?: Indoor[];
+  /** Cosechas registradas: los cultivos cosechados no tienen tareas. */
+  harvests?: Harvest[];
   onOpenIndoor?: (indoor: Indoor) => void;
 }
 
@@ -56,6 +58,7 @@ export const TodayTasksCard: React.FC<TodayTasksCardProps> = ({
   onOpenWateringModal,
   onTaskCompletedFeedback,
   indoors = [],
+  harvests = [],
   onOpenIndoor,
 }) => {
   const [tasksVersion, setTasksVersion] = useState(0);
@@ -81,10 +84,10 @@ export const TodayTasksCard: React.FC<TodayTasksCardProps> = ({
   }, []);
 
   const todayTasks = useMemo(
-    () => selectTodayTasks(taskService.getTasksForDashboard(cultivations, waterings, envRecords, userId, serverTasks)),
+    () => selectTodayTasks(taskService.getTasksForDashboard(cultivations, waterings, envRecords, userId, serverTasks, [], harvests)),
     // tasksVersion vuelve a leer las tareas marcadas en este dispositivo
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [cultivations, waterings, envRecords, userId, serverTasks, tasksVersion]
+    [cultivations, waterings, envRecords, userId, serverTasks, harvests, tasksVersion]
   );
 
   const groups = useMemo(() => groupTodayTasks(todayTasks, cultivations), [todayTasks, cultivations]);

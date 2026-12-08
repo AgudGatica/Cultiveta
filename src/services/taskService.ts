@@ -1,4 +1,4 @@
-import { Cultivation, Watering, EnvironmentRecord, CultivationTask, Genetics } from '../types';
+import { Cultivation, Watering, EnvironmentRecord, CultivationTask, Genetics, Harvest } from '../types';
 import { authFetch } from './apiClient';
 import { buildDailyTasks } from '../utils/dailyTasks';
 
@@ -70,9 +70,10 @@ export const taskService = {
     envRecords: EnvironmentRecord[],
     userId: string,
     serverTasks: CultivationTask[] = [],
-    geneticsList: Genetics[] = []
+    geneticsList: Genetics[] = [],
+    harvests: ReadonlyArray<Pick<Harvest, 'cultivationId'>> = []
   ): CultivationTask[] {
-    return buildDailyTasks(cultivations, waterings, envRecords, this.getCompletedTaskMap(userId), serverTasks, geneticsList);
+    return buildDailyTasks(cultivations, waterings, envRecords, this.getCompletedTaskMap(userId), serverTasks, geneticsList, harvests);
   },
 
   /**

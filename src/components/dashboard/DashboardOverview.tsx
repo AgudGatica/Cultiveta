@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { AlertTriangle, Flame, Home, Leaf, Medal, Plus } from 'lucide-react';
-import type { Cultivation, EnvironmentRecord, Genetics, Indoor, PhotoRecord, UserProfile, Watering } from '../../types';
+import type { Cultivation, EnvironmentRecord, Genetics, Harvest, Indoor, PhotoRecord, UserProfile, Watering } from '../../types';
 import type { GrowerProgress } from '../../utils/growerProgress';
 import { isCropFinished } from '../../utils/cropCardInfo';
 import { EmptyState } from '../common/EmptyState';
@@ -32,6 +32,8 @@ interface DashboardOverviewProps {
   onTaskCompletedFeedback?: (message: string) => void;
   /** Ambientes (carpas, salas o lugares de exterior) que agrupan las plantas. */
   indoors?: Indoor[];
+  /** Cosechas registradas (los cultivos cosechados no tienen tareas en "Para hoy"). */
+  harvests?: Harvest[];
   onOpenIndoor?: (indoor: Indoor) => void;
   /** Nuevo ambiente. */
   onCreateIndoorClick?: () => void;
@@ -74,6 +76,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
   onOpenWateringModal,
   onTaskCompletedFeedback,
   indoors = [],
+  harvests = [],
   onOpenIndoor,
   onCreateIndoorClick,
   onOpenGenetic,
@@ -154,6 +157,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
             onTaskCompletedFeedback={onTaskCompletedFeedback}
             indoors={indoors}
             onOpenIndoor={onOpenIndoor}
+            harvests={harvests}
           />
 
           {/* 3. Cuatro números: justo debajo de Para hoy */}

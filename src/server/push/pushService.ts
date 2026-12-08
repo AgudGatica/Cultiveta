@@ -19,7 +19,8 @@
  * celular en la cuenta de otro). Y solo se manda a los servicios de push de verdad (Google, Apple, Mozilla, Microsoft).
  */
 import crypto from 'crypto';
-import type { Cultivation, CultivationTask, EnvironmentRecord, Watering } from '../../types';
+import type { Cultivation, CultivationTask, EnvironmentRecord, Harvest, Watering } from '../../types';
+import { isCropDone } from '../../utils/cropCardInfo';
 import { buildDailyTasks } from '../../utils/dailyTasks';
 import { zonedDateKey, zonedParts } from '../devices/tz';
 import type { Firestore } from 'firebase-admin/firestore';
@@ -106,6 +107,8 @@ export interface DayData {
   cultivations: Cultivation[];
   waterings: Watering[];
   envRecords: EnvironmentRecord[];
+  /** Cosechas registradas: un cultivo cosechado no entra en el resumen aunque no se haya marcado como terminado. */
+  harvests?: Pick<Harvest, 'cultivationId'>[];
 }
 
 export class PushError extends Error {
@@ -399,8 +402,9 @@ export class PushService {
         const h = d.settings.summaryHour;
         if (!d.settings.resumen || d.sent.summary === today || p.hour < h || p.hour >= h + SUMMARY_WINDOW_HOURS) continue;
         const data = await this.loadDay(uid);
-        const active = data.cultivations.filter((c) => !c.isFinished && !c.isDemo);
-        const msg = summaryMessage(buildDailyTasks(active, data.waterings, data.envRecords));
+        const harvests = data.harvests || [];
+        const active = data.cultivations.filter((c) => !isCropDone(c, harvests) && !c.isDemo);
+        const msg = summaryMessage(buildDailyTasks(active, data.waterings, data.envRecords, {}, [], [], harvests));
         d.sent.summary = today;
         await this.save(uid, d);
         if (msg && (await this.deliver(uid, d, msg))) sent++;

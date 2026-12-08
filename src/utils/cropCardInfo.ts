@@ -5,6 +5,22 @@
 import type { Cultivation, CultivationTask, Genetics, Harvest, PhotoRecord } from '../types';
 import { buildCultivationStageSchedule, daysBetween, getLocalTodayDateOnly } from './growthStageUtils';
 
+/** Etapas de después del corte: ya no se riega ni hay tareas de cultivo. */
+const POST_HARVEST_STAGES = ['cosecha', 'cosechado', 'secado', 'curado', 'finalizado'];
+
+/**
+ * Cultivo que ya no genera tareas ni avisos: terminado (isCropFinished), en una etapa de después del corte
+ * (cosecha, secado, curado), con su cosecha anotada en el cultivo o con un registro de cosecha.
+ * Es más amplia que isCropFinished a propósito: un cultivo secándose sigue en el Inicio, pero no pide riegos
+ * ni tricomas.
+ */
+export function isCropDone(crop: Cultivation, harvests: ReadonlyArray<Pick<Harvest, 'cultivationId'>> = []): boolean {
+  if (isCropFinished(crop)) return true;
+  if (POST_HARVEST_STAGES.includes((crop.currentStage || '').trim().toLowerCase())) return true;
+  if (crop.harvestId) return true;
+  return harvests.some((h) => h.cultivationId === crop.id);
+}
+
 /** Cultivo terminado (cosechado o finalizado). Antes vivía en CultivationsFilterBar. */
 export function isCropFinished(crop: Cultivation): boolean {
   return Boolean(

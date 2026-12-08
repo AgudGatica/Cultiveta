@@ -3,10 +3,12 @@
  * los riegos y el ambiente. Sin navegador: la usan el Inicio (taskService) y el servidor (resumen diario por push).
  * completedMap: las tareas que la persona marcó como hechas (en el servidor no se conocen: {}).
  */
-import { Cultivation, Watering, EnvironmentRecord, CultivationTask, TaskUrgency, TaskPriority, Genetics } from '../types';
+import { Cultivation, Watering, EnvironmentRecord, CultivationTask, TaskUrgency, TaskPriority, Genetics, Harvest } from '../types';
 import { analyzeWateringUrgency } from './wateringAlertUtils';
 import { calculateIrrigationForecast } from '../services/irrigationForecastService';
-import { buildCultivationStageSchedule, getLocalTodayDateOnly, normalizeCultivationStages, parseLocalDate } from './growthStageUtils';
+import { buildCultivationStageSchedule, daysBetween, getLocalTodayDateOnly, normalizeCultivationStages, parseLocalDate } from './growthStageUtils';
+import { isCropDone } from './cropCardInfo';
+import { environmentForCropType } from './indoors';
 import { TEMP_HIGH_ALERT_C, FLOWER_HUMIDITY_HIGH_PCT, PH_TARGET_TEXT, isFlowerOrRipeningStage } from './agronomicThresholds';
 import { CHECK_DUE_HOURS, tankStatus } from './hydroTank';
 import { num } from './feedTargets';
@@ -14,20 +16,27 @@ import { growMethodOf } from './growMethod';
 
 export type CompletedTaskMap = Record<string, { completedAt: string; note?: string }>;
 
+/** Después de la cosecha estimada, "Mirar los tricomas" se sigue pidiendo esta cantidad de días y después se deja. */
+export const TRICHOME_REMINDER_DAYS_AFTER = 14;
+
 export function buildDailyTasks(
   cultivations: Cultivation[],
   waterings: Watering[],
   envRecords: EnvironmentRecord[],
   completedMap: CompletedTaskMap = {},
   serverTasks: CultivationTask[] = [],
-  geneticsList: Genetics[] = []
+  geneticsList: Genetics[] = [],
+  /** Cosechas registradas: un cultivo con cosecha ya no tiene tareas aunque no se haya marcado como terminado. */
+  harvests: ReadonlyArray<Pick<Harvest, 'cultivationId'>> = []
 ): CultivationTask[] {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const todayStr = getLocalTodayDateOnly(today);
 
   // con las etapas nuevas (Prefloración y Maduración son parte de la floración)
-  const activeCrops = cultivations.filter((c) => !c.isFinished).map(normalizeCultivationStages);
+  // Terminados, cosechados, secando o curando: sin tareas ni avisos
+  const activeCrops = cultivations.filter((c) => !isCropDone(c, harvests)).map(normalizeCultivationStages);
+  const activeIds = new Set(activeCrops.map((c) => c.id));
   const tasks: CultivationTask[] = [];
 
   for (const crop of activeCrops) {
@@ -249,12 +258,10 @@ export function buildDailyTasks(
       }
 
       // Milestone C: Trichome Inspection / Harvest
-      // Aparece solamente cuando schedule.daysUntilHarvest >= 0 && schedule.daysUntilHarvest <= 2
-      if (
-        schedule.daysUntilHarvest !== undefined &&
-        schedule.daysUntilHarvest >= 0 &&
-        schedule.daysUntilHarvest <= 2
-      ) {
+      // Desde 2 días antes de la cosecha estimada hasta TRICHOME_REMINDER_DAYS_AFTER días después
+      // (schedule.daysUntilHarvest se queda en 0 después de la fecha: antes se pedía todos los días para siempre).
+      const daysToHarvest = schedule.estimatedHarvestDate ? daysBetween(todayStr, schedule.estimatedHarvestDate) : null;
+      if (daysToHarvest !== null && daysToHarvest <= 2 && daysToHarvest >= -TRICHOME_REMINDER_DAYS_AFTER) {
         const harvestCheckTaskId = `harvest_check_${crop.id}`;
         const isHarvestCheckCompleted = !!completedMap[harvestCheckTaskId];
         const estimatedHarvest = schedule.estimatedHarvestDate || todayStr;
@@ -266,7 +273,7 @@ export function buildDailyTasks(
           stage: crop.currentStage,
           type: 'harvest',
           title: 'Mirar los tricomas',
-          description: `Día ${flowDays} de flora (de ${schedule.floweringDaysGenetics} desde el 12/12). Cosecha estimada: ${estimatedHarvest} (${schedule.daysUntilHarvest === 0 ? 'hoy' : `en ${schedule.daysUntilHarvest} día(s)`}). Observar glándulas de resina con lupa 60x: buscar 70-80% lechosos y 10-20% ámbar.`,
+          description: `Día ${flowDays} de flora (de ${schedule.floweringDaysGenetics} desde el 12/12). Cosecha estimada: ${estimatedHarvest} (${daysToHarvest === 0 ? 'hoy' : daysToHarvest > 0 ? `en ${daysToHarvest} día(s)` : `hace ${-daysToHarvest} día(s)`}). Observar glándulas de resina con lupa 60x: buscar 70-80% lechosos y 10-20% ámbar. Cuando cortes, finalizá el cultivo para que no te lo pidamos más.`,
           dueDate: estimatedHarvest,
           urgency: 'today',
           priority: 'critical',
@@ -279,7 +286,9 @@ export function buildDailyTasks(
     }
 
     // Milestone D: Switch to 12/12 (Vegetative > 28 days for photoperiodics)
+    // En exterior e invernadero la floración la marca la época del año: no se puede pasar a 12/12, no se pide.
     if (
+      environmentForCropType(crop.type) !== 'exterior' &&
       crop.photoperiodType !== 'Automática' &&
       crop.currentStage === 'Vegetativo' &&
       totalDays >= 28
@@ -362,6 +371,8 @@ export function buildDailyTasks(
   // 4. Incorporar alertas y tareas generadas en servidor por Sincronización Inversa
   if (serverTasks && serverTasks.length > 0) {
     for (const st of serverTasks) {
+      // Solo de cultivos activos (el servidor guarda alertas de cultivos que después se terminaron)
+      if (!activeIds.has(st.cultivationId)) continue;
       // Evitar duplicados si ya existe en tasks
       if (tasks.some((t) => t.id === st.id)) continue;
       const isStCompleted = !!completedMap[st.id] || st.isCompleted;

@@ -2267,8 +2267,13 @@ async function loadPushDay(uid: string): Promise<DayData> {
   if (!hasAdminCredentials()) return { cultivations: [], waterings: [], envRecords: [] };
   const db = getFirebaseAdmin().firestore();
   const read = async (name: string) => (await db.collection(name).where('userId', '==', uid).get()).docs.map((d) => ({ id: d.id, ...d.data() }) as any);
-  const [cultivations, waterings, envRecords] = await Promise.all([read('cultivations'), read('waterings'), read('environmentRecords')]);
-  return { cultivations, waterings, envRecords };
+  const [cultivations, waterings, envRecords, harvests] = await Promise.all([
+    read('cultivations'),
+    read('waterings'),
+    read('environmentRecords'),
+    read('harvests'),
+  ]);
+  return { cultivations, waterings, envRecords, harvests };
 }
 
 const pushService = new PushService({

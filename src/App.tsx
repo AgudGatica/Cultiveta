@@ -34,7 +34,7 @@ import { MobileNav } from './components/common/MobileNav';
 import { LazyBoundary, LazyModal, ViewLoadError, lazyNamed, preloadWhenIdle, useOpenedOnce } from './components/common/LazyLoad';
 
 import { DashboardOverview } from './components/dashboard/DashboardOverview';
-import { getDetailBackTarget, getNavHighlight, isCropFinished } from './utils/cropCardInfo';
+import { getDetailBackTarget, getNavHighlight, isCropDone, isCropFinished } from './utils/cropCardInfo';
 import { getOverdueCultivations } from './utils/wateringAlertUtils';
 import { calculateIrrigationForecast } from './services/irrigationForecastService';
 import { browserNotificationService } from './services/browserNotificationService';
@@ -441,7 +441,9 @@ export default function App() {
     const alertPrefs = userProfile?.preferences?.alertTypes;
     if (alertPrefs && alertPrefs.wateringAlerts === false) return;
 
-    const overdueList = getOverdueCultivations(cultivations, waterings, new Date(), (crop) =>
+    // Sin avisos de riego de cultivos cosechados, secando o curando
+    const activeForAlerts = cultivations.filter((c) => !isCropDone(c, harvests));
+    const overdueList = getOverdueCultivations(activeForAlerts, waterings, new Date(), (crop) =>
       calculateIrrigationForecast(crop, waterings, envRecords)
     );
     if (overdueList.length === 0) return;
@@ -460,7 +462,7 @@ export default function App() {
         showToast(`Riego atrasado en ${unnotified.length} cultivos: pasó la ventana estimada de revisión.`);
       }
     }
-  }, [currentUser, cultivations, waterings, envRecords, userProfile]);
+  }, [currentUser, cultivations, waterings, envRecords, harvests, userProfile]);
 
   // 1.3 Inicializar servicio de Notificaciones de Navegador / Push para alertas 'env_alert' del cron job
   useEffect(() => {
@@ -870,6 +872,7 @@ export default function App() {
                 showToast(msg);
               }}
               indoors={indoors}
+              harvests={harvests}
               onOpenIndoor={(i) => openIndoor(i.id)}
               onOpenGenetic={(e) => navigate(pathForGenetic(e.crop.indoorId || '', e.crop.id, e.index))}
               onCreateIndoorClick={() => {

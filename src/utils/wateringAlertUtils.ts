@@ -2,6 +2,7 @@ import { Cultivation, Watering, IrrigationForecast } from '../types';
 import { WATERING_INTERVAL_DAYS } from './agronomicThresholds';
 import { daysBetween, getLocalTodayDateOnly } from './growthStageUtils';
 import { growMethodOf } from './growMethod';
+import { isCropDone } from './cropCardInfo';
 
 const DAY_MS = 1000 * 60 * 60 * 24;
 
@@ -459,9 +460,7 @@ export function getOverdueCultivations(
   analysis: WateringAlertAnalysis;
   latestWatering: Watering | null;
 }> {
-  const activeCrops = cultivations.filter(
-    (c) => !c.isFinished && (c.status || '').toLowerCase() !== 'cosechado'
-  );
+  const activeCrops = cultivations.filter((c) => !isCropDone(c));
 
   const results: Array<{
     cultivation: Cultivation;
