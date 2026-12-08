@@ -12,6 +12,8 @@
  * 6. Errores: cuáles frenan todo, cuáles se reintentan y cuáles saltean esa foto; el servicio les pone el estado.
  * 7. Fila de subida: nunca más de 3 a la vez, reintentos con espera, frena con la sesión vencida, se puede detener.
  * 8. Pantalla: elegir fotos y el archivo de datos, ver cómo quedó cada una, subir y ver el resultado.
+ * 9. Elegir una carpeta: dentro de un marco (vista previa de AI Studio) no se usa el selector del sistema, que Chrome
+ *    bloquea ahí, sino el de <input webkitdirectory>; de lo que trae, solo los archivos de esa carpeta.
  */
 
 import './helpers/setupDom';
@@ -22,9 +24,11 @@ import { GENETICS_DATABASE } from '../src/data/predefinedGenetics';
 import { getGeneticsPhotoKey, normalizeGeneticsSlug } from '../src/utils/geneticsKeyUtils';
 import {
   buildCatalogIndex,
+  chooseFolderPicker,
   classifyBatchFile,
   classifyUploadError,
   cleanBaseName,
+  filesInFolderRoot,
   DEFAULT_BATCH_METADATA,
   fillBankToken,
   keyFromBaseName,
@@ -367,6 +371,48 @@ async function run() {
       { concurrency: 1, shouldStop: () => stop }
     );
     eq([uploaded, r.notStarted], [['a', 'b'], ['c', 'd', 'e']], 'detenida');
+  });
+
+  /* 9. Elegir una carpeta */
+
+  await check('9a. Fuera de un marco usa el selector del sistema; dentro de un marco, el de <input>; en el celular, ninguno', () => {
+    const pc = { mobile: false, topLevel: true, fsAccess: true, webkitDirectory: true };
+    eq(chooseFolderPicker(pc), 'fs-access', 'Chrome de compu');
+    eq(chooseFolderPicker({ ...pc, topLevel: false }), 'input', 'vista previa de AI Studio (marco)');
+    eq(chooseFolderPicker({ ...pc, fsAccess: false }), 'input', 'Firefox o Safari de compu');
+    eq(chooseFolderPicker({ ...pc, fsAccess: false, webkitDirectory: false }), null, 'sin ninguno');
+    eq(chooseFolderPicker({ ...pc, mobile: true }), null, 'celular');
+  });
+
+  await check('9b. De la carpeta elegida con <input> se toman sus archivos, no los de sus subcarpetas', () => {
+    const files = [
+      { name: 'a.jpg', webkitRelativePath: 'lote-1/a.jpg' },
+      { name: 'cultiveta-fotos.json', webkitRelativePath: 'lote-1/cultiveta-fotos.json' },
+      { name: 'b.jpg', webkitRelativePath: 'lote-1/viejas/b.jpg' },
+      { name: 'suelta.jpg', webkitRelativePath: '' },
+    ];
+    eq(filesInFolderRoot(files).map((f) => f.name), ['a.jpg', 'cultiveta-fotos.json', 'suelta.jpg'], 'archivos');
+  });
+
+  /* 10. Comprobación del almacenamiento en el servidor */
+
+  await check('10. El almacenamiento se comprueba listando un archivo (no con el permiso del depósito) y el error queda en el registro', async () => {
+    const { checkStorageAccess } = await import('../src/server/storageCheck');
+    const pedidos: any[] = [];
+    const bien = { name: 'b', getFiles: async (q: any) => void pedidos.push(q), exists: async () => { throw new Error('no debería usarse'); } };
+    eq(await checkStorageAccess(bien, 'prueba'), true, 'con permiso de archivos');
+    eq(pedidos[0], { maxResults: 1, autoPaginate: false, prefix: 'genetics/' }, 'consulta');
+
+    const avisos: any[] = [];
+    const origWarn = console.warn;
+    console.warn = (...a: any[]) => void avisos.push(a.join(' '));
+    try {
+      const sinPermiso = { name: 'b', getFiles: async () => { throw Object.assign(new Error('caller does not have storage.objects.list access'), { code: 403 }); } };
+      eq(await checkStorageAccess(sinPermiso, 'upload-photo'), false, 'sin permiso');
+    } finally {
+      console.warn = origWarn;
+    }
+    assert(avisos.some((t) => t.includes('upload-photo') && t.includes('403') && t.includes('storage.objects.list')), `registro: ${avisos.join(' | ')}`);
   });
 
   /* 8. Pantalla */

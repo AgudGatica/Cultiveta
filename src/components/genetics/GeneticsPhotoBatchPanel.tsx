@@ -31,8 +31,10 @@ import type { GeneticsCatalogPhoto } from '../../types';
 import { dec } from '../../utils/formatNumber';
 import {
   buildCatalogIndex,
+  chooseFolderPicker,
   classifyBatchFile,
   DEFAULT_BATCH_METADATA,
+  filesInFolderRoot,
   matchPhotoFileName,
   mergePhotoManifests,
   parsePhotoManifest,
@@ -43,6 +45,7 @@ import {
   splitFileName,
   type BatchMetadataDefaults,
   type CatalogEntry,
+  type FolderPicker,
   type PhotoManifest,
   type PhotoMatch,
   type PhotoRightsStatus,
@@ -148,9 +151,23 @@ interface FolderHandle {
   values(): AsyncIterable<{ kind: 'file' | 'directory'; getFile?: () => Promise<File> }>;
 }
 
-/** Elegir carpeta (File System Access): solo en Chrome y Edge de computadora. */
-function canPickFolder(): boolean {
-  return typeof window !== 'undefined' && typeof (window as any).showDirectoryPicker === 'function';
+/** Cómo elegir una carpeta acá (ver chooseFolderPicker): el selector del sistema, el de `<input>` o ninguno. */
+function detectFolderPicker(): FolderPicker | null {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return null;
+  const nav = navigator as Navigator & { userAgentData?: { mobile?: boolean } };
+  const mobile = nav.userAgentData?.mobile ?? /Android|iPhone|iPad|iPod/i.test(nav.userAgent || '');
+  let topLevel = true;
+  try {
+    topLevel = window.self === window.top;
+  } catch {
+    topLevel = false;
+  }
+  return chooseFolderPicker({
+    mobile,
+    topLevel,
+    fsAccess: typeof (window as any).showDirectoryPicker === 'function',
+    webkitDirectory: 'webkitdirectory' in document.createElement('input'),
+  });
 }
 
 /** Las fotos de esa carpeta, sin entrar a sus subcarpetas. */
@@ -536,7 +553,8 @@ export const GeneticsPhotoBatchPanel: React.FC<GeneticsPhotoBatchPanelProps> = (
   const runningRef = useRef(false);
   const stopRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const folderSupported = useMemo(canPickFolder, []);
+  const folderInputRef = useRef<HTMLInputElement>(null);
+  const folderPicker = useMemo(detectFolderPicker, []);
 
   const hasPhoto = (key: string | null) => Boolean(key && catalogRef.current[key]?.photoUrl);
 
@@ -711,12 +729,24 @@ export const GeneticsPhotoBatchPanel: React.FC<GeneticsPhotoBatchPanelProps> = (
     addFiles(files);
   };
 
+  const onFolderInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = filesInFolderRoot(Array.from(e.target.files || []));
+    e.target.value = '';
+    addFiles(files);
+  };
+
   const pickFolder = async () => {
+    // Dentro de un marco (como la vista previa de AI Studio) se usa el selector de <input>, que sí abre ahí.
+    if (folderPicker === 'input') {
+      folderInputRef.current?.click();
+      return;
+    }
     try {
       const dir = await (window as any).showDirectoryPicker({ id: 'cultiveta-fotos-lote', mode: 'read' });
       addFiles(await filesFromFolderHandle(dir));
     } catch (err: any) {
-      if (err?.name !== 'AbortError') setNotices([`No pude abrir la carpeta: ${errorText(err)}`]);
+      if (err?.name === 'AbortError') return;
+      setNotices(['No pude abrir la carpeta. Tocá «Elegir fotos» y, dentro de la carpeta, elegí todos los archivos (Ctrl + A).']);
     }
   };
 
@@ -1032,7 +1062,7 @@ export const GeneticsPhotoBatchPanel: React.FC<GeneticsPhotoBatchPanelProps> = (
               <Upload className="w-3.5 h-3.5" aria-hidden="true" />
               {hasItems ? 'Sumar fotos' : 'Elegir fotos'}
             </button>
-            {folderSupported && (
+            {folderPicker && (
               <button
                 type="button"
                 id="batch-pick-folder-btn"
@@ -1056,6 +1086,20 @@ export const GeneticsPhotoBatchPanel: React.FC<GeneticsPhotoBatchPanelProps> = (
             tabIndex={-1}
             aria-hidden="true"
           />
+          {folderPicker === 'input' && (
+            <input
+              ref={folderInputRef}
+              type="file"
+              id="genetics-batch-folder-input"
+              multiple
+              // Elegir una carpeta entera (atributo que React no tipa)
+              {...({ webkitdirectory: '' } as Record<string, string>)}
+              onChange={onFolderInputChange}
+              className="hidden"
+              tabIndex={-1}
+              aria-hidden="true"
+            />
+          )}
           {reading && <p className="text-xs font-semibold text-ink-muted mt-3">Leyendo los archivos…</p>}
         </div>
 

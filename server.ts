@@ -27,6 +27,7 @@ import { ShellyError } from './src/server/devices/shellyClient';
 import webpush from 'web-push';
 import { FirestorePushStore, MemoryPushStore, PushError, PushService, vapidKeysFromSecret, type ClimateAlertInput, type DayData, type PushSender } from './src/server/push/pushService';
 import { isCropFinished } from './src/utils/cropCardInfo';
+import { checkStorageAccess } from './src/server/storageCheck';
 
 dotenv.config();
 
@@ -1853,9 +1854,9 @@ app.get('/api/admin/me', verifyFirebaseAuth, async (req, res) => {
         appletFirebaseConfig.storageBucket ||
         'gen-lang-client-0531791519.firebasestorage.app';
       const bucket = getStorage(adminApp).bucket(bucketName);
-      const [exists] = await bucket.exists();
-      storageAvailable = exists;
-    } catch {
+      storageAvailable = await checkStorageAccess(bucket, 'admin/me');
+    } catch (err) {
+      console.warn('[storage] admin/me: no se pudo preparar el depósito:', err);
       storageAvailable = false;
     }
 
@@ -1878,7 +1879,7 @@ app.get('/api/admin/genetics/storage-status', verifyFirebaseAuth, verifyAdminRol
       appletFirebaseConfig.storageBucket ||
       'gen-lang-client-0531791519.firebasestorage.app';
     const bucket = getStorage(adminApp).bucket(bucketName);
-    const [exists] = await bucket.exists();
+    const exists = await checkStorageAccess(bucket, 'storage-status');
     if (!exists) {
       return res.status(503).json({
         available: false,
@@ -1887,7 +1888,8 @@ app.get('/api/admin/genetics/storage-status', verifyFirebaseAuth, verifyAdminRol
       });
     }
     res.json({ available: true, bucket: bucketName });
-  } catch {
+  } catch (err) {
+    console.warn('[storage] storage-status: no se pudo preparar el depósito:', err);
     return res.status(503).json({
       available: false,
       code: 'storage/unavailable',
@@ -2008,14 +2010,15 @@ app.post(
       let bucket: any;
       try {
         bucket = getStorage(adminApp).bucket(bucketName);
-        const [exists] = await bucket.exists();
+        const exists = await checkStorageAccess(bucket, 'upload-photo');
         if (!exists) {
           return res.status(503).json({
             error: 'El almacenamiento de imágenes todavía no está habilitado.',
             code: 'storage/unavailable',
           });
         }
-      } catch {
+      } catch (err) {
+        console.warn('[storage] upload-photo: no se pudo preparar el depósito:', err);
         return res.status(503).json({
           error: 'El almacenamiento de imágenes todavía no está habilitado.',
           code: 'storage/unavailable',

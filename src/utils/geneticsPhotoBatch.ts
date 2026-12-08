@@ -101,6 +101,39 @@ export function quickImageProblem(file: { name: string; type?: string; size: num
 }
 
 /* ---------------------------------------------------------------------------------------------
+ * Elegir una carpeta
+ * ------------------------------------------------------------------------------------------- */
+
+export type FolderPicker = 'fs-access' | 'input';
+
+/**
+ * Cómo se elige una carpeta en este navegador:
+ * - 'fs-access': el selector del sistema (showDirectoryPicker), en Chrome y Edge de computadora, y solo fuera de un
+ *   marco: dentro de un iframe de otro sitio (como la vista previa de AI Studio) Chrome no lo deja abrir.
+ * - 'input': `<input type="file" webkitdirectory>`, que también anda dentro de un marco.
+ * - null: en el celular no se puede elegir una carpeta (quedan «Elegir fotos» y soltar).
+ */
+export function chooseFolderPicker(env: {
+  mobile: boolean;
+  topLevel: boolean;
+  fsAccess: boolean;
+  webkitDirectory: boolean;
+}): FolderPicker | null {
+  if (env.mobile) return null;
+  if (env.topLevel && env.fsAccess) return 'fs-access';
+  if (env.webkitDirectory) return 'input';
+  return null;
+}
+
+/**
+ * De lo que trae `<input webkitdirectory>` (la carpeta con todas sus subcarpetas), solo los archivos de la carpeta
+ * elegida: lo mismo que se toma con el selector del sistema.
+ */
+export function filesInFolderRoot<T extends { name: string; webkitRelativePath?: string }>(files: T[]): T[] {
+  return files.filter((f) => (f.webkitRelativePath || f.name).split('/').filter(Boolean).length <= 2);
+}
+
+/* ---------------------------------------------------------------------------------------------
  * Emparejar con el catálogo
  * ------------------------------------------------------------------------------------------- */
 
