@@ -65,9 +65,18 @@ export interface PushDoc {
     climateConds?: string[];
     /** (Versiones anteriores: último aviso por cultivo. Ya no se usa.) */
     climate?: Record<string, number>;
+    /** Último aviso de "hace días que no entrás" ("<lastSeenAt>:<tramo de 5 días>"): uno por tramo. */
+    inactive?: string;
   };
+  /** Última vez que la persona abrió la app (ms). */
+  lastSeenAt?: number;
   updatedAt: string;
 }
+
+/** Días sin abrir la app para avisar (y cada cuántos días se repite mientras no entre). */
+export const INACTIVE_REMINDER_DAYS = 5;
+/** Cada cuánto se anota de nuevo que abrió la app (para no escribir en cada pantalla). */
+const SEEN_EVERY_MS = 60 * 60 * 1000;
 
 /** Lo que recibe el service worker (public/sw.js). url: a dónde lleva tocar el aviso. */
 export interface PushMessage {
@@ -388,6 +397,51 @@ export class PushService {
       tag: 'prueba',
     }, 'high');
     if (!sent) throw new PushError('No se pudo mandar el aviso. Volvé a activar los avisos en este celular.', 502);
+    return { sent };
+  }
+
+  /** La persona abrió la app (solo se anota si tiene un celular para avisarle, y como mucho una vez por hora). */
+  async seen(uid: string) {
+    const stored = await this.store.get(uid);
+    if (!stored || stored.userId !== uid || !(stored.subscriptions || []).length) return { saved: false };
+    const now = this.now();
+    if (stored.lastSeenAt && now - stored.lastSeenAt < SEEN_EVERY_MS) return { saved: false };
+    const d = await this.load(uid);
+    d.lastSeenAt = now;
+    await this.save(uid, d);
+    return { saved: true };
+  }
+
+  /**
+   * "Hace N días que no entrás": a quien tiene equipos conectados y no abre la app hace INACTIVE_REMINDER_DAYS
+   * días o más. Uno por cada tramo de 5 días sin entrar (5, 10, 15…), fuera de las horas de silencio y con
+   * los avisos de equipos prendidos. hasDevices dice si la cuenta tiene alguna marca conectada.
+   */
+  async inactivityReminders(hasDevices: (uid: string) => Promise<boolean>) {
+    let sent = 0;
+    if (this.quietNow()) return { sent };
+    for (const uid of await this.store.listUserIds()) {
+      try {
+        const d = await this.load(uid);
+        if (!d.settings.equipos || !d.lastSeenAt || !d.subscriptions.length) continue;
+        const days = Math.floor((this.now() - d.lastSeenAt) / 864e5);
+        if (days < INACTIVE_REMINDER_DAYS) continue;
+        const key = `${d.lastSeenAt}:${Math.floor(days / INACTIVE_REMINDER_DAYS)}`;
+        if (d.sent.inactive === key) continue;
+        if (!(await hasDevices(uid))) continue;
+        d.sent.inactive = key;
+        await this.save(uid, d);
+        const msg: PushMessage = {
+          title: `Hace ${days} días que no entrás a Cultiveta`,
+          body: 'Entrá un momento para revisar que tu enchufe y tus equipos sigan conectados y funcionando.',
+          url: '/equipos',
+          tag: 'equipos-inactivo',
+        };
+        if (await this.deliver(uid, d, msg)) sent++;
+      } catch (e: any) {
+        console.warn('[Avisos] No se pudo revisar la inactividad:', e?.message || e);
+      }
+    }
     return { sent };
   }
 

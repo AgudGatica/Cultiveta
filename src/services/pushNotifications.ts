@@ -79,7 +79,23 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
+/** Cada cuánto se le avisa al servidor que se abrió la app (para el aviso de "hace días que no entrás"). */
+const SEEN_EVERY_MS = 6 * 60 * 60 * 1000;
+const SEEN_KEY = 'cultiveta_push_seen_at';
+
 export const pushNotifications = {
+  /** La app se abrió: se le avisa al servidor como mucho cada 6 horas (si falla, no pasa nada). */
+  async markSeen(): Promise<void> {
+    try {
+      const last = Number(localStorage.getItem(SEEN_KEY) || 0);
+      if (Date.now() - last < SEEN_EVERY_MS) return;
+      const res = await authFetch('/api/push/seen', { method: 'POST' });
+      if (res.ok) localStorage.setItem(SEEN_KEY, String(Date.now()));
+    } catch {
+      /* sin conexión o sin almacenamiento: se intenta la próxima vez */
+    }
+  },
+
   async status(): Promise<PushStatus> {
     const sub = await currentSubscription();
     return api<PushStatus>(`/api/push/status${sub ? `?endpoint=${encodeURIComponent(sub.endpoint)}` : ''}`);

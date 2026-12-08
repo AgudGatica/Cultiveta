@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, Plus, Power, RefreshCw, Search, Unplug, ChevronDown } from 'lucide-react';
 import type { Cultivation } from '../../types';
-import { devicesService, scheduleSnapshot, takeEwelinkReturn, type DeviceBindingState, type DeviceVendor, type DevicesStatus, type SmartDevice } from '../../services/devicesService';
+import { devicesService, scheduleSnapshot, takeEwelinkReturn, completeEwelinkReturn, type DeviceBindingState, type DeviceVendor, type DevicesStatus, type SmartDevice } from '../../services/devicesService';
 import { CLIMATE_MODE_LABEL, CLIMATE_ROLES, DEFAULT_PUMP, defaultClimateRule, describeAutoIrrigation, describeClimateRule, validatePump, type ClimateRole, type PumpConfig } from '../../utils/deviceRules';
 import { ClimateRuleEditor } from './ClimateRuleEditor';
 import { useIndoors } from '../../services/indoorService';
@@ -160,8 +160,7 @@ export const SmartLifePanel: React.FC<SmartLifePanelProps> = ({ cultivations, sh
       return;
     }
     setBusy('ewelink');
-    devicesService
-      .connectEwelink(back)
+    completeEwelinkReturn(back)
       .then((r) => {
         if (r.warning) setError(r.warning);
         showToast?.(`eWeLink conectado: ${r.devices} equipo${r.devices === 1 ? '' : 's'}`);
@@ -172,6 +171,15 @@ export const SmartLifePanel: React.FC<SmartLifePanelProps> = ({ cultivations, sh
         loadStatus();
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadStatus]);
+
+  // Al volver a la app (por ejemplo, después de conectar eWeLink en otra ventana del iPhone), se relee el estado
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') loadStatus();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
   }, [loadStatus]);
 
   const run = async (key: string, fn: () => Promise<unknown>, ok?: string) => {

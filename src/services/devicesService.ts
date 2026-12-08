@@ -258,6 +258,31 @@ try {
 } catch {
   /* sin ventana */
 }
+/** Si hay una vuelta de eWeLink pendiente (sin consumirla). */
+export function hasEwelinkReturn() {
+  return ewelinkReturn !== null;
+}
+
+/**
+ * Termina la conexión con la vuelta de eWeLink, con o sin la sesión de Cultiveta (en iPhone, con la app
+ * instalada, la vuelta llega a otra ventana de Safari que no tiene la sesión).
+ */
+export async function completeEwelinkReturn(back: { code: string; region: string; state: string }) {
+  const res = await fetch('/api/devices/ewelink/complete', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(back),
+  });
+  let data: any = null;
+  try {
+    data = await res.json();
+  } catch {
+    /* sin cuerpo */
+  }
+  if (!res.ok) throw new Error(data?.error || `Error ${res.status}`);
+  return data as { devices: number; warning: string | null };
+}
+
 /** Se entrega una vez (a la pantalla Equipos, que termina de conectar). */
 export function takeEwelinkReturn() {
   const r = ewelinkReturn;

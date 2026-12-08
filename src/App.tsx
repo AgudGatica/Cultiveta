@@ -69,7 +69,9 @@ const CommunityView = React.lazy(() => import('./components/community/CommunityV
 const GrowlogView = React.lazy(() => import('./components/community/GrowlogView').then((m) => ({ default: m.GrowlogView })));
 const GrowerView = React.lazy(() => import('./components/community/GrowerView').then((m) => ({ default: m.GrowerView })));
 const AdminReportsView = React.lazy(() => import('./components/community/AdminReportsView').then((m) => ({ default: m.AdminReportsView })));
-import { devicesService, scheduleSnapshot, sameSchedule, useDevicesOverview } from './services/devicesService';
+import { devicesService, hasEwelinkReturn, scheduleSnapshot, sameSchedule, useDevicesOverview } from './services/devicesService';
+import { pushNotifications } from './services/pushNotifications';
+import { EwelinkReturnScreen } from './components/devices/EwelinkReturnScreen';
 import { indoorService } from './services/indoorService';
 import { autoAmbientId, cropsWithoutAmbient, withIndoorLighting } from './utils/indoors';
 import { normalizeCultivationStages } from './utils/growthStageUtils';
@@ -135,6 +137,8 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  // Vuelta de eWeLink en una ventana sin sesión (iPhone con la app instalada): se termina de conectar igual
+  const [ewelinkReturnPending, setEwelinkReturnPending] = useState(() => hasEwelinkReturn());
 
   // Navegación: la pantalla actual sale de la URL (react-router), así funcionan el botón
   // "atrás" de Android y los enlaces directos. setCurrentView navega a la URL de la pantalla.
@@ -345,6 +349,18 @@ export default function App() {
   useEffect(() => {
     if (!currentUser?.uid) return undefined;
     return preloadWhenIdle(DAILY_MODALS.map((modal) => modal.preload));
+  }, [currentUser?.uid]);
+
+  // La app se abrió: el servidor lo anota para el aviso de "hace días que no entrás" (como mucho cada 6 h)
+  useEffect(() => {
+    if (!currentUser?.uid) return undefined;
+    pushNotifications.markSeen();
+    // también al volver a la app sin recargarla (queda abierta en el celular por días)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') pushNotifications.markSeen();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
   }, [currentUser?.uid]);
 
   // Mientras se llena el formulario de riego se deja lista la transición de agua, para que arranque al instante
@@ -719,6 +735,9 @@ export default function App() {
   }
 
   // Not logged in -> Show Login/Register
+  if (!currentUser && ewelinkReturnPending) {
+    return <EwelinkReturnScreen onDone={() => setEwelinkReturnPending(false)} />;
+  }
   if (!currentUser) {
     return (
       <LazyBoundary

@@ -246,6 +246,22 @@ const LOCKED = ['connectTuya', 'disconnectTuya', 'disconnectEwelink', 'disconnec
 const TIMED_MODES = ['follow', 'follow_inverted', 'schedule'];
 const VENDORS: Vendor[] = ['tuya', 'ewelink', 'shelly'];
 const connectedAny = (integ: DeviceIntegration | null | undefined) => !!(integ && (integ.tuya || integ.ewelink || integ.shelly));
+
+/**
+ * El "state" del inicio de sesión de eWeLink lleva la cuenta adentro (aleatorio + "." + uid en base64url).
+ * Así la vuelta se puede terminar sin la sesión de Cultiveta: en un iPhone con la app instalada, iOS abre
+ * eWeLink en otra ventana (sin la sesión de la app) y la vuelta llega ahí. Sigue siendo seguro: el aleatorio
+ * tiene que coincidir con el que se guardó para esa cuenta y vence a los pocos minutos.
+ */
+export function ewelinkStateFor(userId: string, random: string): string {
+  return `${random}.${Buffer.from(userId, 'utf8').toString('base64url')}`;
+}
+export function userIdFromEwelinkState(state: string): string | null {
+  const m = /^[a-f0-9]{32}\.([A-Za-z0-9_-]{1,200})$/.exec(String(state || ''));
+  if (!m) return null;
+  const uid = Buffer.from(m[1], 'base64url').toString('utf8');
+  return /^[A-Za-z0-9_-]{1,128}$/.test(uid) ? uid : null;
+}
 /** "countdown_N" del toma "switch_N". */
 const countdownOf = (code: string) => code.replace(/^switch/, 'countdown');
 
@@ -601,7 +617,7 @@ export class DeviceService {
   async ewelinkLogin(userId: string) {
     if (!this.ewelinkApp) throw new DeviceError('eWeLink todavía no está habilitado en Cultiveta: falta la app de Cultiveta en dev.ewelink.cc.', 503);
     const integ = await this.load(userId);
-    const state = crypto.randomBytes(16).toString('hex');
+    const state = ewelinkStateFor(userId, crypto.randomBytes(16).toString('hex'));
     integ.oauth = { state, at: this.now() };
     await this.persist(integ);
     const c = new EwelinkCloud({ cfg: { ...this.ewelinkApp, region: 'us', mine: {} }, now: this.now });
@@ -633,6 +649,21 @@ export class DeviceService {
     integ.lastError = null;
     await this.persist(integ);
     return { devices: devices.length, warning: devices.length ? null : 'Tu cuenta de eWeLink no tiene equipos: agregalos primero en la app eWeLink.' };
+  }
+
+  /**
+   * Termina la conexión de eWeLink con la vuelta de su página, sin la sesión de Cultiveta: la cuenta sale del
+   * state, que tiene que ser el que se guardó para esa cuenta (connectEwelink lo comprueba).
+   */
+  async completeEwelink(input: { code?: string; region?: string; state?: string }) {
+    const userId = userIdFromEwelinkState(String(input.state || ''));
+    if (!userId) throw new DeviceError('El inicio de sesión de eWeLink venció o no es válido: volvé a Cultiveta y tocá "Iniciar sesión en eWeLink" de nuevo.');
+    return this.connectEwelink(userId, { code: input.code, region: input.region, state: input.state });
+  }
+
+  /** Si la cuenta tiene alguna marca de equipos conectada (para el aviso de "hace días que no entrás"). */
+  async hasConnection(userId: string): Promise<boolean> {
+    return connectedAny(await this.store.get(userId));
   }
 
   // ---------- Shelly ----------

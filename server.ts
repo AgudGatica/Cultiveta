@@ -1463,8 +1463,13 @@ app.post('/api/internal/outdoor-weather', async (req, res) => {
       console.warn('[Avisos] Error en los resúmenes del día:', e?.message || e);
       return { sent: 0 };
     });
+    // "Hace días que no entrás": a quien tiene equipos conectados y no abre la app
+    const inactive = await pushService.inactivityReminders((uid) => deviceService.hasConnection(uid)).catch((e) => {
+      console.warn('[Avisos] Error en los avisos de inactividad:', e?.message || e);
+      return { sent: 0 };
+    });
     const result = await syncHourlyOutdoorWeather();
-    res.json({ success: true, ...result, summaries: summaries.sent });
+    res.json({ success: true, ...result, summaries: summaries.sent, inactive: inactive.sent });
   } catch (err) {
     return sendServerError(res, 500, 'Error en la sincronización programada.', err, 'internal/outdoor-weather');
   }
@@ -2325,6 +2330,15 @@ app.post('/api/push/settings', verifyFirebaseAuth, async (req, res) => {
   }
 });
 
+// La app se abrió (para el aviso de "hace días que no entrás"; el navegador lo manda como mucho cada unas horas)
+app.post('/api/push/seen', verifyFirebaseAuth, async (req, res) => {
+  try {
+    res.json(await pushService.seen(req.userId!));
+  } catch (err) {
+    return sendPushError(res, err, 'push/seen');
+  }
+});
+
 app.post('/api/push/test', verifyFirebaseAuth, async (req, res) => {
   try {
     res.json(await pushService.test(req.userId!));
@@ -2415,6 +2429,17 @@ app.get('/api/devices/ewelink/login', verifyFirebaseAuth, async (req, res) => {
     res.json(await deviceService.ewelinkLogin(req.userId!));
   } catch (err) {
     return sendDeviceError(res, err, 'devices/ewelink/login');
+  }
+});
+
+// Vuelta de eWeLink sin la sesión de Cultiveta (iPhone con la app instalada: iOS la abre en otra ventana).
+// La cuenta sale del state, que tiene que coincidir con el guardado y vence en minutos.
+app.post('/api/devices/ewelink/complete', async (req, res) => {
+  try {
+    const b = req.body || {};
+    res.json(await deviceService.completeEwelink({ code: b.code, region: b.region, state: b.state }));
+  } catch (err) {
+    return sendDeviceError(res, err, 'devices/ewelink/complete');
   }
 });
 
