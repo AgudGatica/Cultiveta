@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Sparkles,
   Droplets,
@@ -47,6 +47,25 @@ export const FertilizationSectionView: React.FC<FertilizationSectionViewProps> =
 
   // Modals
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  /** Menú "Cambiar plan / preset": se abre tocando (antes solo con el mouse encima, y en el celular no andaba). */
+  const [presetMenuOpen, setPresetMenuOpen] = useState(false);
+  const presetMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!presetMenuOpen) return undefined;
+    const onOutside = (e: PointerEvent) => {
+      if (presetMenuRef.current && !presetMenuRef.current.contains(e.target as Node)) setPresetMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPresetMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onOutside);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onOutside);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [presetMenuOpen]);
   const [wateringToAssociate, setWateringToAssociate] = useState<Watering | null>(null);
 
   // Living soil: no hay tabla de fertilizantes (se alimenta la tierra); no se arma la de Biobizz
@@ -102,6 +121,7 @@ export const FertilizationSectionView: React.FC<FertilizationSectionViewProps> =
   const currentWeekData = schedule?.weeks.find((w) => w.weekNumber === currentCropWeek) || activeWeekData;
 
   const handleSelectPreset = async (presetId: string) => {
+    setPresetMenuOpen(false);
     if (!schedule) return;
     const newSched = fertilizationService.getPresetSchedule(presetId, cultivation.id, userId);
     newSched.id = schedule.id;
@@ -198,15 +218,19 @@ export const FertilizationSectionView: React.FC<FertilizationSectionViewProps> =
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative group">
+            <div className="relative" ref={presetMenuRef}>
               <button
                 type="button"
+                onClick={() => setPresetMenuOpen((v) => !v)}
+                aria-expanded={presetMenuOpen}
+                aria-haspopup="true"
                 className="px-3.5 py-2 rounded-2xl bg-surface hover:bg-track text-ink font-bold text-xs border border-chip-line transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
               >
                 <Sparkles className="w-3.5 h-3.5 text-warn-line" />
                 <span>Cambiar plan / preset</span>
               </button>
-              <div className="absolute right-0 top-full mt-1.5 hidden group-hover:block bg-white rounded-2xl shadow-xl border border-chip-line p-2 z-20 w-64 space-y-1">
+              {presetMenuOpen && (
+              <div className="absolute left-0 sm:left-auto sm:right-0 top-full mt-1.5 bg-white rounded-2xl shadow-xl border border-chip-line p-2 z-20 w-64 max-w-[calc(100vw-2rem)] space-y-1">
                 <button
                   type="button"
                   onClick={() => handleSelectPreset('biobizz_organic')}
@@ -232,6 +256,7 @@ export const FertilizationSectionView: React.FC<FertilizationSectionViewProps> =
                   <span className="text-[11px] text-ink-muted">Sensi Series Autoestabilizante (9 sem)</span>
                 </button>
               </div>
+              )}
             </div>
 
             <button

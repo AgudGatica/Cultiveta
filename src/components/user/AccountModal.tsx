@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Download, Trash2, AlertTriangle } from 'lucide-react';
 import { accountService, getSignInProvider } from '../../services/accountService';
+import type { SaveFileResult } from '../../utils/saveFile';
 
 interface AccountModalProps {
   isOpen: boolean;
@@ -16,6 +17,8 @@ export const AccountModal: React.FC<AccountModalProps> = ({ isOpen, onClose, onA
   const [confirmText, setConfirmText] = useState('');
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  /** iPhone: el archivo ya está listo y falta un toque para guardarlo. */
+  const [pendingSave, setPendingSave] = useState<null | (() => Promise<SaveFileResult>)>(null);
 
   if (!isOpen) return null;
 
@@ -26,13 +29,29 @@ export const AccountModal: React.FC<AccountModalProps> = ({ isOpen, onClose, onA
     setExporting(true);
     setMessage(null);
     try {
-      await accountService.exportData();
-      setMessage({ kind: 'ok', text: 'Listo: se descargó el archivo con tus datos.' });
+      const { result, again } = await accountService.exportData();
+      showSaveResult(result, again);
     } catch (err: any) {
       setMessage({ kind: 'error', text: err?.message || 'No se pudo descargar tus datos.' });
     } finally {
       setExporting(false);
     }
+  };
+
+  const showSaveResult = (result: SaveFileResult, again: () => Promise<SaveFileResult>) => {
+    if (result === 'needs_tap') {
+      setPendingSave(() => again);
+      setMessage({ kind: 'ok', text: 'Tu archivo está listo. Tocá "Guardar el archivo" para elegir dónde guardarlo.' });
+      return;
+    }
+    setPendingSave(null);
+    setMessage(result === 'cancelled' ? null : { kind: 'ok', text: 'Listo: se guardó el archivo con tus datos.' });
+  };
+
+  const handleSavePending = async () => {
+    if (!pendingSave) return;
+    const again = pendingSave;
+    showSaveResult(await again(), again);
   };
 
   const handleDelete = async () => {
@@ -102,6 +121,12 @@ export const AccountModal: React.FC<AccountModalProps> = ({ isOpen, onClose, onA
             <Download className="w-4 h-4" aria-hidden="true" />
             {exporting ? 'Preparando...' : 'Descargar mis datos'}
           </button>
+          {pendingSave && (
+            <button type="button" onClick={handleSavePending} className="cultiveta-btn-secondary text-sm">
+              <Download className="w-4 h-4" aria-hidden="true" />
+              Guardar el archivo
+            </button>
+          )}
         </section>
 
         <section className="p-4 rounded-2xl bg-error/5 border border-error/30 space-y-3">

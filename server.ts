@@ -28,6 +28,7 @@ import webpush from 'web-push';
 import { FirestorePushStore, MemoryPushStore, PushError, PushService, vapidKeysFromSecret, type ClimateAlertInput, type DayData, type PushSender } from './src/server/push/pushService';
 import { isCropFinished } from './src/utils/cropCardInfo';
 import { checkStorageAccess } from './src/server/storageCheck';
+import { firebaseAuthProxy } from './src/server/firebaseAuthProxy';
 
 dotenv.config();
 
@@ -52,6 +53,10 @@ const APP_TIMEZONE = process.env.APP_TIMEZONE || 'America/Argentina/Buenos_Aires
 
 // Límite de cuerpo: las rutas de IA aceptan imágenes en base64 (máx. 10 MB de imagen ≈ 14 MB en base64);
 // el resto de la API no necesita más de 2 MB. El primer parser que procesa el cuerpo es el que aplica.
+// Páginas de ayuda del inicio de sesión con Google servidas desde el dominio de la app (app instalada del iPhone).
+// Va antes de los lectores de cuerpo: se reenvía tal cual a firebaseapp.com.
+app.use(firebaseAuthProxy(() => (appletFirebaseConfig as { authDomain?: string }).authDomain));
+
 app.use('/api/ai', express.json({ limit: '15mb' }));
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));

@@ -76,7 +76,7 @@ export const PushPromptCard: React.FC = () => {
           </h2>
           <p className="text-xs text-ink-muted">
             {ios
-              ? 'Para recibirlos, agregá Cultiveta a la pantalla de inicio (Compartir → Agregar a inicio) y abrila desde ese ícono.'
+              ? 'Para recibirlos, agregá Cultiveta a la pantalla de inicio (Compartir → Agregar a inicio), abrila desde ese ícono y entrá con tu cuenta.'
               : 'Un aviso por día con lo que toca (riego, tanque, poda) y las alertas de clima, aunque la app esté cerrada.'}
           </p>
         </div>

@@ -31,6 +31,7 @@ import {
 import { Header } from './components/common/Header';
 import { Sidebar } from './components/common/Sidebar';
 import { MobileNav } from './components/common/MobileNav';
+import { AppUpdateBanner } from './components/common/AppUpdateBanner';
 import { LazyBoundary, LazyModal, ViewLoadError, lazyNamed, preloadWhenIdle, useOpenedOnce } from './components/common/LazyLoad';
 
 import { DashboardOverview } from './components/dashboard/DashboardOverview';
@@ -137,6 +138,8 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  /** Aviso en la pantalla de entrada (por ejemplo, al volver de Google en el iPhone). */
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
   // Vuelta de eWeLink en una ventana sin sesión (iPhone con la app instalada): se termina de conectar igual
   const [ewelinkReturnPending, setEwelinkReturnPending] = useState(() => hasEwelinkReturn());
 
@@ -355,9 +358,13 @@ export default function App() {
   useEffect(() => {
     if (!currentUser?.uid) return undefined;
     pushNotifications.markSeen();
+    // si el sistema dio de baja los avisos de este celular (pasa en iPhone), se vuelven a anotar solos
+    pushNotifications.keepAlive();
     // también al volver a la app sin recargarla (queda abierta en el celular por días)
     const onVisible = () => {
-      if (document.visibilityState === 'visible') pushNotifications.markSeen();
+      if (document.visibilityState !== 'visible') return;
+      pushNotifications.markSeen();
+      pushNotifications.keepAlive();
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
@@ -394,6 +401,60 @@ export default function App() {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
   };
+
+  const handleAccountDeleted = () => {
+    setIsAccountModalOpen(false);
+    setCultivations([]);
+    setWaterings([]);
+    setEnvRecords([]);
+    setPhotos([]);
+    setGeneticsList([]);
+    setHarvests([]);
+    setDiaryEntries([]);
+    setCurrentView('dashboard');
+    setSelectedCultivationId(null);
+    setAuthNotice('Tu cuenta y todos tus datos fueron eliminados.');
+    showToast('Tu cuenta y todos tus datos fueron eliminados.');
+  };
+
+  // App instalada del iPhone: se entra con Google yendo y volviendo. Al volver se termina lo que se estaba
+  // haciendo (entrar, conectar Google Calendar o confirmar el borrado de la cuenta).
+  useEffect(() => {
+    if (!authService.usesGoogleRedirect()) return undefined;
+    let alive = true;
+    authService
+      .completeGoogleRedirect()
+      .then(async (done) => {
+        if (!alive || !done) return;
+        if (done.purpose === 'calendar') {
+          showToast('Google Calendar quedó conectado. Abrí el calendario del cultivo para sincronizar.');
+        } else if (done.purpose === 'delete') {
+          const { accountService } = await import('./services/accountService');
+          try {
+            await accountService.finishDeleteAfterGoogle();
+            handleAccountDeleted();
+          } catch (err: any) {
+            showToast(err?.message || 'No se pudo eliminar la cuenta. Probá de nuevo.');
+          }
+        }
+      })
+      .catch((err: any) => {
+        if (!alive) return;
+        console.warn('Google redirect error:', err);
+        setAuthNotice(
+          err?.code === 'auth/unauthorized-domain' || err?.code === 'auth/operation-not-allowed'
+            ? 'Desde esta dirección todavía no se puede entrar con Google. Podés entrar con tu email o en Modo Demo.'
+            : err?.code === 'auth/user-mismatch'
+              ? 'Elegiste otra cuenta de Google. Para confirmar, usá la misma cuenta con la que entraste.'
+              : 'No se pudo terminar de entrar con Google. Probá de nuevo o entrá con tu email.'
+        );
+      });
+    return () => {
+      alive = false;
+    };
+    // solo al abrir la app
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // 1. Listen for Auth State
   useEffect(() => {
@@ -749,7 +810,8 @@ export default function App() {
       >
         <React.Suspense fallback={<AppSplash />}>
           <AuthScreen
-            onSuccess={() => {}}
+            notice={authNotice}
+            onSuccess={() => setAuthNotice(null)}
             onExploreDemo={async () => {
               try {
                 showToast('Ingresando en Modo Demo...');
@@ -800,8 +862,11 @@ export default function App() {
       <div aria-hidden="true" className="cultiveta-page-background" />
 
       {/* Toast Notification */}
+      {/* Versión nueva publicada mientras la app estaba abierta (el iPhone no tiene cómo recargarla) */}
+      <AppUpdateBanner />
+
       {toastMessage && (
-        <div className="fixed top-5 right-5 z-50 px-5 py-3 rounded-2xl bg-white text-ink text-xs font-bold shadow-xl border border-chip-line animate-in slide-in-from-top duration-200 flex items-center gap-2.5">
+        <div className="fixed top-[calc(1.25rem+env(safe-area-inset-top,0px))] right-5 z-50 px-5 py-3 rounded-2xl bg-white text-ink text-xs font-bold shadow-xl border border-chip-line animate-in slide-in-from-top duration-200 flex items-center gap-2.5">
           <div className="w-2.5 h-2.5 rounded-full bg-ok animate-ping" />
           <span>{toastMessage}</span>
         </div>
@@ -857,7 +922,7 @@ export default function App() {
         />
 
         {/* Content Area */}
-        <main className="flex-1 min-w-0 pb-24 md:pb-8">
+        <main className="flex-1 min-w-0 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] md:pb-8">
           <LazyBoundary resetKey={location.pathname} fallback={<ViewLoadError />}>
           <React.Suspense fallback={<ViewLoading />}>
           {/* VIEW: DASHBOARD OVERVIEW */}
@@ -1477,19 +1542,7 @@ export default function App() {
           <AccountModal
             isOpen={isAccountModalOpen}
             onClose={() => setIsAccountModalOpen(false)}
-            onAccountDeleted={() => {
-              setIsAccountModalOpen(false);
-              setCultivations([]);
-              setWaterings([]);
-              setEnvRecords([]);
-              setPhotos([]);
-              setGeneticsList([]);
-              setHarvests([]);
-              setDiaryEntries([]);
-              setCurrentView('dashboard');
-              setSelectedCultivationId(null);
-              showToast('Tu cuenta y todos tus datos fueron eliminados.');
-            }}
+            onAccountDeleted={handleAccountDeleted}
           />
         </LazyModal>
       )}

@@ -122,6 +122,18 @@ self.addEventListener('message', (event) => {
 const BURST_MS = 60 * 1000;
 let lastSoundAt = 0;
 
+/** Los avisos de este celular pasan por el servicio de Apple (iPhone, iPad o Safari de Mac). */
+async function isApplePush() {
+  try {
+    const sub = await self.registration.pushManager.getSubscription();
+    if (sub && /(^|\.)push\.apple\.com$/i.test(new URL(sub.endpoint).hostname)) return true;
+  } catch {
+    /* se decide por el navegador */
+  }
+  const ua = (self.navigator && self.navigator.userAgent) || '';
+  return /iPhone|iPad|iPod/i.test(ua) || (/Safari/i.test(ua) && !/Chrome|Chromium|Android|Edg|Firefox/i.test(ua));
+}
+
 async function showPush(data) {
   const title = data.title || 'Cultiveta';
   const body =
@@ -135,6 +147,16 @@ async function showPush(data) {
   const visible = windows.find((c) => c.visibilityState === 'visible');
   if (visible) {
     visible.postMessage({ type: 'PUSH_IN_APP', msg: { title, body, url, tag } });
+    // iPhone (y Safari): cada aviso que llega TIENE que mostrarse. Si no, después de unos pocos iOS da de baja
+    // los avisos de este celular sin decir nada. Con la app a la vista se deja en la bandeja, sin sonido.
+    if (!(await isApplePush())) return;
+    await self.registration.showNotification(title, {
+      body,
+      icon: NOTIFICATION_ICON,
+      tag,
+      silent: true,
+      data: { url },
+    });
     return;
   }
 

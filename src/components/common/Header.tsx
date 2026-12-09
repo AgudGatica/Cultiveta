@@ -84,7 +84,7 @@ export const Header: React.FC<HeaderProps> = ({
   }, [isUserMenuOpen]);
 
   return (
-    <header className="sticky top-0 z-30 bg-white/70 backdrop-blur-xl border-b border-black/10 px-4 lg:px-8 py-3.5 transition-colors">
+    <header className="sticky top-0 z-30 bg-white/70 backdrop-blur-xl border-b border-black/10 px-4 lg:px-8 pb-3.5 pt-[calc(0.875rem+env(safe-area-inset-top,0px))] transition-colors">
       {hasDemoData && (
         <div
           id="demo-banner"

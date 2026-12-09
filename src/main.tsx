@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {BrowserRouter} from 'react-router';
 import App from './App.tsx';
 import './index.css';
+import { isIOS, isStandalone } from './utils/platform';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -14,6 +15,15 @@ createRoot(document.getElementById('root')!).render(
 
 // Service worker para abrir la app sin conexión e instalarla (PWA / TWA).
 // Solo en producción: en desarrollo cachearía los módulos de Vite.
+// Que el celular no borre lo guardado en el dispositivo (fotos sin subir, datos sin conexión) por falta de
+// espacio o, en iPhone, por no usar Safari unos días. En la app instalada el sistema lo concede solo.
+if ((isStandalone() || isIOS()) && navigator.storage?.persist) {
+  navigator.storage
+    .persisted()
+    .then((already) => already || navigator.storage.persist())
+    .catch(() => undefined);
+}
+
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch((err) => {

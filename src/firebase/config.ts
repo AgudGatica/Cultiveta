@@ -3,13 +3,29 @@ import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, setLogLevel, Firestore, doc, getDocFromServer } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import firebaseConfigJson from '../../firebase-applet-config.json';
+import { isIOSInstalledApp } from '../utils/platform';
 
 // Suppress benign connection retry / offline mode warnings
 setLogLevel('error');
 
+/**
+ * Dominios publicados que sirven las páginas de ayuda del inicio de sesión (/__/auth, ver
+ * src/server/firebaseAuthProxy.ts) y que están anotados en Google como vuelta del inicio de sesión
+ * (https://<dominio>/__/auth/handler en el cliente OAuth del proyecto).
+ */
+export const AUTH_PROXY_HOSTS = ['cultiveta.ai.studio'];
+
+/**
+ * App instalada en el iPhone: ahí no se puede volver de una ventana emergente, así que se entra con Google
+ * por redirección (la página va a Google y vuelve) y pasando por el dominio de la app (si no, Safari corta la
+ * vuelta). En Android, en la computadora y en Safari sin instalar sigue la ventana emergente de siempre.
+ */
+export const GOOGLE_SIGN_IN_REDIRECT =
+  typeof window !== 'undefined' && isIOSInstalledApp() && AUTH_PROXY_HOSTS.includes(window.location.hostname);
+
 const firebaseConfig = {
   apiKey: firebaseConfigJson.apiKey,
-  authDomain: firebaseConfigJson.authDomain,
+  authDomain: GOOGLE_SIGN_IN_REDIRECT ? window.location.host : firebaseConfigJson.authDomain,
   projectId: firebaseConfigJson.projectId,
   storageBucket: firebaseConfigJson.storageBucket,
   messagingSenderId: firebaseConfigJson.messagingSenderId,

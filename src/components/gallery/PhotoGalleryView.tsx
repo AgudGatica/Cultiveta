@@ -117,8 +117,15 @@ export const PhotoGalleryView: React.FC<PhotoGalleryViewProps> = ({
   const handleCopyDiagnostic = async () => {
     if (!diagnosticInfo) return;
     try {
-      const summary = await photoOfflineQueue.copyDiagnosticSummary(diagnosticInfo.photoId);
-      await navigator.clipboard.writeText(summary);
+      const summary = photoOfflineQueue.copyDiagnosticSummary(diagnosticInfo.photoId);
+      if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+        // El texto se arma después del toque: Safari (iPhone) solo deja copiar si se le pasa la promesa ya
+        await navigator.clipboard.write([
+          new ClipboardItem({ 'text/plain': summary.then((text) => new Blob([text], { type: 'text/plain' })) }),
+        ]);
+      } else {
+        await navigator.clipboard.writeText(await summary);
+      }
       setCopyFeedback(true);
       setTimeout(() => setCopyFeedback(false), 2000);
     } catch (err) {
@@ -457,7 +464,7 @@ export const PhotoGalleryView: React.FC<PhotoGalleryViewProps> = ({
                   </div>
 
                   {/* Quick hover overlay */}
-                  <div className="absolute inset-0 bg-ink/40 opacity-0 group-hover/photo:opacity-100 transition-opacity flex items-center justify-center gap-2 backdrop-blur-[1px]">
+                  <div className="absolute inset-0 bg-ink/40 opacity-0 pointer-events-none group-hover/photo:opacity-100 group-hover/photo:pointer-events-auto group-focus-within/photo:opacity-100 group-focus-within/photo:pointer-events-auto transition-opacity flex items-center justify-center gap-2 backdrop-blur-[1px]">
                     <button
                       type="button"
                       onClick={(e) => {

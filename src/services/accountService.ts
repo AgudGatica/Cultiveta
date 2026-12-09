@@ -2,9 +2,12 @@ import {
   EmailAuthProvider,
   reauthenticateWithCredential,
   reauthenticateWithPopup,
+  reauthenticateWithRedirect,
   signOut,
 } from 'firebase/auth';
-import { auth, googleProvider } from '../firebase/config';
+import { auth, googleProvider, GOOGLE_SIGN_IN_REDIRECT } from '../firebase/config';
+import { markGoogleRedirect } from './authService';
+import { saveFile, type SaveFileResult } from '../utils/saveFile';
 import { authFetch } from './apiClient';
 import { localStore } from './localStore';
 
@@ -33,21 +36,18 @@ async function readError(res: Response, fallback: string): Promise<Error & { cod
 }
 
 export const accountService = {
-  /** Descarga un JSON con todos los datos de la cuenta. */
-  async exportData(): Promise<void> {
+  /**
+   * Descarga un JSON con todos los datos de la cuenta. En iPhone puede pedir otro toque ('needs_tap'):
+   * `again` lo vuelve a guardar sin pedirlo de nuevo al servidor.
+   */
+  async exportData(): Promise<{ result: SaveFileResult; again: () => Promise<SaveFileResult> }> {
     const res = await authFetch('/api/account/export');
     if (!res.ok) throw await readError(res, 'No se pudo generar la exportación.');
     const blob = await res.blob();
     const disposition = res.headers.get('Content-Disposition') || '';
     const fileName = /filename="([^"]+)"/.exec(disposition)?.[1] || 'cultiveta-export.json';
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    const result = await saveFile(blob, fileName);
+    return { result, again: () => saveFile(blob, fileName) };
   },
 
   /**
@@ -57,14 +57,32 @@ export const accountService = {
   async deleteAccount(password?: string): Promise<void> {
     const user = auth.currentUser;
     if (!user) throw new Error('No hay una sesión activa.');
-    const uid = user.uid;
 
     if (getSignInProvider() === 'password') {
       if (!user.email || !password) throw new Error('Ingresá tu contraseña para confirmar.');
       await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
+    } else if (GOOGLE_SIGN_IN_REDIRECT) {
+      // App instalada del iPhone: se confirma en Google y, al volver, se termina de borrar (finishDeleteAfterGoogle)
+      markGoogleRedirect('delete');
+      await reauthenticateWithRedirect(user, googleProvider);
+      return;
     } else {
       await reauthenticateWithPopup(user, googleProvider);
     }
+    await this.deleteNow();
+  },
+
+  /** Se volvió de confirmar con Google (app instalada del iPhone): ahora sí se borra. */
+  async finishDeleteAfterGoogle(): Promise<void> {
+    if (!auth.currentUser) throw new Error('No hay una sesión activa.');
+    await this.deleteNow();
+  },
+
+  /** Borra en el servidor (pide un inicio de sesión de los últimos 5 minutos) y limpia este dispositivo. */
+  async deleteNow(): Promise<void> {
+    const user = auth.currentUser;
+    if (!user) throw new Error('No hay una sesión activa.');
+    const uid = user.uid;
     // Token nuevo con la hora de inicio de sesión actualizada
     await user.getIdToken(true);
 

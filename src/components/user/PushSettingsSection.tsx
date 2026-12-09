@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Bell, BellOff, Send, Smartphone } from 'lucide-react';
-import { pushNotifications, pushSupport, type PushSettings, type PushStatus, type PushSupport } from '../../services/pushNotifications';
+import { isIOS, pushNotifications, pushSupport, type PushSettings, type PushStatus, type PushSupport } from '../../services/pushNotifications';
 import { Toggle } from '../common/Toggle';
 
 const CATEGORIES: Array<{ id: keyof Omit<PushSettings, 'summaryHour'>; label: string; desc: string }> = [
@@ -95,15 +95,23 @@ export const PushSettingsSection: React.FC<PushSettingsSectionProps> = ({ onShow
           <ol className="list-decimal pl-4 space-y-0.5">
             <li>Tocá Compartir (el cuadrado con la flecha).</li>
             <li>Elegí "Agregar a inicio".</li>
-            <li>Abrí Cultiveta desde ese ícono y volvé acá para activar los avisos.</li>
+            <li>Abrí Cultiveta desde ese ícono, entrá con tu cuenta y volvé acá para activar los avisos.</li>
           </ol>
-          <p className="text-ink-muted">Hace falta iOS 16.4 o más nuevo.</p>
+          <p className="text-ink-muted">La app instalada no comparte la sesión con Safari: hay que entrar una vez más. Hace falta iOS 16.4 o más nuevo.</p>
         </div>
       )}
-      {support === 'unsupported' && <p className="text-xs text-ink">Este navegador no puede recibir avisos. En Android, abrí Cultiveta con Chrome.</p>}
+      {support === 'unsupported' && (
+        <p className="text-xs text-ink">
+          {isIOS()
+            ? 'Este iPhone todavía no puede recibir avisos de apps instaladas: actualizalo a iOS 16.4 o más nuevo (Ajustes → General → Actualización de software).'
+            : 'Este navegador no puede recibir avisos. En Android, abrí Cultiveta con Chrome.'}
+        </p>
+      )}
       {support === 'denied' && (
         <p id="push-denied" className="text-xs text-ink">
-          Bloqueaste los avisos de Cultiveta en este navegador. Para activarlos: tocá el candado junto a la dirección → Notificaciones → Permitir, y volvé acá.
+          {isIOS()
+            ? 'Bloqueaste los avisos de Cultiveta en este iPhone. Para activarlos: Ajustes del iPhone → Notificaciones → Cultiveta → Permitir notificaciones, y volvé acá.'
+            : 'Bloqueaste los avisos de Cultiveta en este navegador. Para activarlos: tocá el candado junto a la dirección → Notificaciones → Permitir, y volvé acá.'}
         </p>
       )}
       {support === 'ok' && status && !status.configured && <p className="text-xs text-ink">Los avisos al celular todavía no están activos en Cultiveta.</p>}

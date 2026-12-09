@@ -60,7 +60,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({
         <div className="lg:hidden fixed inset-0 z-50 bg-ink/30 backdrop-blur-xs flex flex-col justify-end">
           <div
             ref={moreMenuRef}
-            className="bg-surface rounded-t-[32px] border-t border-black/10 p-5 shadow-2xl space-y-4 animate-in slide-in-from-bottom duration-200"
+            className="bg-surface rounded-t-[32px] border-t border-black/10 p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] shadow-2xl space-y-4 animate-in slide-in-from-bottom duration-200"
           >
             <div className="flex items-center justify-between pb-2 border-b border-black/10">
               <span className="text-xs font-bold text-ink">Más herramientas</span>
@@ -110,7 +110,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({
       {/* Barra de navegación inferior móvil */}
       <nav
         id="mobile-bottom-nav"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-xl border-t border-black/10 px-3 py-2 flex items-center justify-around shadow-lg"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-xl border-t border-black/10 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] flex items-center justify-around shadow-lg"
       >
         {/* 1. Jardín (la pantalla de inicio) */}
         <button

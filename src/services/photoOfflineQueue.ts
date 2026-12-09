@@ -6,6 +6,7 @@ import { localStore } from './localStore';
 import { cleanFirestoreData } from '../utils/firestoreUtils';
 import { getPhotoStoragePath } from '../firebase/paths';
 import { getLocalTodayDateOnly } from '../utils/growthStageUtils';
+import { saveFile } from '../utils/saveFile';
 
 export type QueuePhotoStatus = 'queued' | 'uploading' | 'saving_metadata' | 'waiting_network' | 'synced' | 'failed';
 
@@ -1050,15 +1051,8 @@ export const photoOfflineQueue = {
     if (!data) return false;
     if (typeof window === 'undefined') return false;
 
-    const url = URL.createObjectURL(data.blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = data.fileName;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
-    return true;
+    // En iPhone abre el menú de compartir ("Guardar imagen"); en Android y la compu se descarga
+    return (await saveFile(data.blob, data.fileName, { downloadIfNeedsTap: true })) === 'saved';
   },
 
   /**

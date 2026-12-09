@@ -3,6 +3,7 @@ import { Download, Search, Filter, Droplets, Thermometer, Calendar } from 'lucid
 import { Watering, EnvironmentRecord, Cultivation } from '../../types';
 import { cultivationService } from '../../services/cultivationService';
 import { dec } from '../../utils/formatNumber';
+import { saveFile } from '../../utils/saveFile';
 
 interface MeasurementsTableViewProps {
   cultivation: Cultivation;
@@ -104,13 +105,8 @@ export const MeasurementsTableView: React.FC<MeasurementsTableViewProps> = ({
     ].join('\n');
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', `cultiveta_${cultivation.name.replace(/\s+/g, '_')}_mediciones.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    // En iPhone abre "Guardar en Archivos"; en Android y la compu se descarga
+    void saveFile(blob, `cultiveta_${cultivation.name.replace(/\s+/g, '_')}_mediciones.csv`);
   };
 
   return (

@@ -1,5 +1,7 @@
 import {
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   signInAnonymously,
@@ -12,12 +14,38 @@ import {
   GoogleAuthProvider
 } from 'firebase/auth';
 import { doc, setDoc, getDoc, updateDoc } from 'firebase/firestore';
-import { auth, googleProvider, calendarGoogleProvider, db } from '../firebase/config';
+import { auth, googleProvider, calendarGoogleProvider, db, GOOGLE_SIGN_IN_REDIRECT } from '../firebase/config';
 import { UserProfile } from '../types';
 import { cleanFirestoreData } from '../utils/firestoreUtils';
 
 let cachedAccessToken: string | null = null;
 const authListeners: ((user: User | null) => void)[] = [];
+
+/** Para qué se fue a Google por redirección (app instalada del iPhone): se lee al volver. */
+export type GoogleRedirectPurpose = 'login' | 'calendar' | 'delete';
+const REDIRECT_KEY = 'cultiveta_google_redirect';
+const REDIRECT_MAX_AGE_MS = 15 * 60 * 1000;
+
+export function markGoogleRedirect(purpose: GoogleRedirectPurpose): void {
+  try {
+    localStorage.setItem(REDIRECT_KEY, JSON.stringify({ purpose, at: Date.now() }));
+  } catch {
+    /* sin almacenamiento: al volver se toma como inicio de sesión */
+  }
+}
+
+function takeGoogleRedirect(): GoogleRedirectPurpose | null {
+  try {
+    const raw = localStorage.getItem(REDIRECT_KEY);
+    localStorage.removeItem(REDIRECT_KEY);
+    if (!raw) return null;
+    const { purpose, at } = JSON.parse(raw) as { purpose?: string; at?: number };
+    if (!at || Date.now() - at > REDIRECT_MAX_AGE_MS) return null;
+    return purpose === 'calendar' || purpose === 'delete' || purpose === 'login' ? purpose : null;
+  } catch {
+    return null;
+  }
+}
 
 export interface LegacyLocalUserData {
   uid: string;
@@ -82,7 +110,33 @@ export const authService = {
     return this.onAuthStateChanged(callback);
   },
 
+  /** En la app instalada del iPhone se entra con Google yendo y volviendo (sin ventana emergente). */
+  usesGoogleRedirect(): boolean {
+    return GOOGLE_SIGN_IN_REDIRECT;
+  },
+
+  /**
+   * Al abrir la app: si se volvió de Google (app instalada del iPhone), termina lo que se estaba haciendo.
+   * Devuelve para qué se había ido, o null si no se volvía de Google.
+   */
+  async completeGoogleRedirect(): Promise<{ purpose: GoogleRedirectPurpose; user: User } | null> {
+    if (!GOOGLE_SIGN_IN_REDIRECT) return null;
+    const purpose = takeGoogleRedirect();
+    const result = await getRedirectResult(auth);
+    if (!result) return null;
+    const credential = GoogleAuthProvider.credentialFromResult(result);
+    if (credential?.accessToken) cachedAccessToken = credential.accessToken;
+    const user = result.user;
+    if (typeof window !== 'undefined') localStorage.setItem('cultiveta_last_user_id', user.uid);
+    if (purpose !== 'delete') await this.syncUserProfile(user);
+    return { purpose: purpose || 'login', user };
+  },
+
   async loginWithGoogle(): Promise<{ user: User; accessToken: string | null }> {
+    if (GOOGLE_SIGN_IN_REDIRECT) {
+      markGoogleRedirect('login');
+      return signInWithRedirect(auth, googleProvider);
+    }
     try {
       const result = await signInWithPopup(auth, googleProvider);
       const credential = GoogleAuthProvider.credentialFromResult(result);
@@ -100,6 +154,11 @@ export const authService = {
   },
 
   async connectGoogleCalendar(): Promise<string> {
+    if (GOOGLE_SIGN_IN_REDIRECT) {
+      // vuelve a esta misma pantalla con el permiso del calendario (ver completeGoogleRedirect)
+      markGoogleRedirect('calendar');
+      return signInWithRedirect(auth, calendarGoogleProvider);
+    }
     const result = await signInWithPopup(auth, calendarGoogleProvider);
     const credential = GoogleAuthProvider.credentialFromResult(result);
     if (!credential?.accessToken) {

@@ -102,6 +102,11 @@
   position: relative;
   isolation: isolate;
   min-height: 100vh;
+  min-height: 100dvh;
+  /* iPhone con muesca y celulares de pantalla completa: nada queda debajo de las esquinas al acostarlo
+     (arriba lo cubre el encabezado, abajo la barra de navegación) */
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
   /* Si algo se pasa de ancho se recorta acá: en el celular no ensancha la pantalla ni saca de vista la barra de abajo */
   overflow-x: clip;
 }
@@ -182,7 +187,8 @@
   .cultiveta-modal-overlay > .cultiveta-modal-container {
     margin-top: auto;
     margin-bottom: 0;
-    border-bottom: 0;
+    /* la ventana sigue por debajo de la rayita de inicio del iPhone (sin tapar botones) */
+    border-bottom: env(safe-area-inset-bottom, 0px) solid var(--color-card);
     border-bottom-left-radius: 0;
     border-bottom-right-radius: 0;
   }
@@ -209,6 +215,32 @@
   .cultiveta-modal-container button:not(.cultiveta-tiny) {
     min-height: 2.75rem;
     min-width: 2.75rem;
+  }
+}
+
+/* iPhone y iPad (solo Safari de iOS entiende -webkit-touch-callout): */
+@supports (-webkit-touch-callout: none) {
+  /* nunca menos de 16 px en un campo: si no, iOS agranda la pantalla al tocarlo (también acostado y en iPad) */
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [class*='text-lg'], [class*='text-xl'], [class*='text-2xl'], [class*='text-3xl'], [class*='text-4xl']),
+  select:not([class*='text-lg'], [class*='text-xl'], [class*='text-2xl']),
+  textarea:not([class*='text-lg'], [class*='text-xl']) {
+    font-size: 1rem;
+  }
+
+  /* fechas y horas: iOS las centra y, vacías, las achica hasta casi desaparecer */
+  input[type='date'],
+  input[type='time'],
+  input[type='datetime-local'],
+  input[type='month'] {
+    -webkit-appearance: none;
+    appearance: none;
+    min-height: 2.75rem;
+    text-align: left;
+  }
+
+  input::-webkit-date-and-time-value {
+    text-align: left;
+    min-height: 1.25em;
   }
 }
 

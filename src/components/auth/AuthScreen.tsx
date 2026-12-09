@@ -3,6 +3,8 @@ import { Sprout, Mail, Lock, User, Sparkles, CheckCircle2, Eye, EyeOff } from 'l
 import { authService } from '../../services/authService';
 
 interface AuthScreenProps {
+  /** Aviso de la app (por ejemplo, al volver de Google en el iPhone o después de borrar la cuenta). */
+  notice?: string | null;
   onSuccess: () => void;
   onExploreDemo: () => void;
 }
@@ -12,7 +14,7 @@ const inputClass =
 
 const linkClass = 'min-h-11 inline-flex items-center font-bold text-brand hover:underline cursor-pointer';
 
-export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess, onExploreDemo }) => {
+export const AuthScreen: React.FC<AuthScreenProps> = ({ notice, onSuccess, onExploreDemo }) => {
   const [isRegistering, setIsRegistering] = useState(false);
   const [isResettingPass, setIsResettingPass] = useState(false);
   const [name, setName] = useState('');
@@ -102,6 +104,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onSuccess, onExploreDemo
       <main className="w-full max-w-md bg-card rounded-card shadow-card border border-ink/10 p-6 sm:p-8">
         <h1 className="text-xl font-extrabold text-ink">{title}</h1>
         <p className="text-sm text-ink-muted mt-1">Tu cultivo. Tu historial. Tu Cultiveta.</p>
+
+        {notice && !error && (
+          <div role="status" className="mt-5 p-3.5 rounded-2xl bg-track border border-line text-ink text-sm font-medium leading-relaxed">
+            {notice}
+          </div>
+        )}
 
         {error && (
           <div role="alert" className="mt-5 p-3.5 rounded-2xl bg-error/10 border border-error/30 text-error text-sm font-medium leading-relaxed">

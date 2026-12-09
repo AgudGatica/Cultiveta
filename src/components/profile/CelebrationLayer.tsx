@@ -78,7 +78,7 @@ export const CelebrationLayer: React.FC<CelebrationLayerProps> = ({
 
   return (
     <>
-      <div className="fixed left-0 right-0 bottom-24 lg:bottom-8 z-[70] flex flex-col items-center gap-2 pointer-events-none px-4">
+      <div className="fixed left-0 right-0 bottom-[calc(6rem+env(safe-area-inset-bottom,0px))] lg:bottom-8 z-[70] flex flex-col items-center gap-2 pointer-events-none px-4">
         <AnimatePresence>
           {visibleToasts.map((t) => (
             <XpToastItem key={t.id} toast={t} onDone={onDismissXpToast} />

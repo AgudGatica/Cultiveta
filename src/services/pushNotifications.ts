@@ -5,6 +5,9 @@
  * iPhone: el push solo funciona con Cultiveta agregada a la pantalla de inicio (iOS 16.4+) y abierta desde ahí.
  */
 import { authFetch } from './apiClient';
+import { isIOS, isStandalone } from '../utils/platform';
+
+export { isIOS, isStandalone };
 
 export interface PushSettings {
   resumen: boolean;
@@ -29,19 +32,6 @@ export interface PushStatus {
 export type PushSupport = 'ok' | 'ios_needs_install' | 'unsupported' | 'denied';
 
 const PROMPT_DISMISSED_KEY = 'cultiveta_push_prompt_dismissed';
-
-export function isIOS(nav: Pick<Navigator, 'userAgent' | 'maxTouchPoints'> = navigator): boolean {
-  return /iPhone|iPad|iPod/i.test(nav.userAgent) || (/Macintosh/i.test(nav.userAgent) && nav.maxTouchPoints > 1);
-}
-
-/** Abierta como app instalada (desde el ícono), no en una pestaña del navegador. */
-export function isStandalone(): boolean {
-  try {
-    return window.matchMedia?.('(display-mode: standalone)').matches || (navigator as any).standalone === true;
-  } catch {
-    return false;
-  }
-}
 
 export function pushSupport(): PushSupport {
   if (typeof window === 'undefined') return 'unsupported';
@@ -82,6 +72,26 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
 /** Cada cuánto se le avisa al servidor que se abrió la app (para el aviso de "hace días que no entrás"). */
 const SEEN_EVERY_MS = 6 * 60 * 60 * 1000;
 const SEEN_KEY = 'cultiveta_push_seen_at';
+/** Este celular activó los avisos (para volver a anotarlo solo si el sistema lo dio de baja). */
+const ENABLED_KEY = 'cultiveta_push_enabled';
+const REFRESH_KEY = 'cultiveta_push_refreshed_at';
+const REFRESH_EVERY_MS = 24 * 60 * 60 * 1000;
+
+function storageGet(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function storageSet(key: string, value: string | null): void {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+    /* sin almacenamiento: no pasa nada */
+  }
+}
 
 export const pushNotifications = {
   /** La app se abrió: se le avisa al servidor como mucho cada 6 horas (si falla, no pasa nada). */
@@ -103,18 +113,52 @@ export const pushNotifications = {
 
   /** Pide permiso (con el toque de la persona) y anota este celular. */
   async enable(): Promise<PushStatus> {
+    // El permiso se pide primero, pegado al toque: el iPhone no muestra la pregunta si antes se espera a la red.
+    const permission = await Notification.requestPermission();
+    if (permission !== 'granted') {
+      throw new Error(
+        isIOS()
+          ? 'Sin permiso no te podemos avisar. Si lo bloqueaste: Ajustes del iPhone → Notificaciones → Cultiveta → Permitir notificaciones.'
+          : 'Sin permiso no te podemos avisar. Si lo bloqueaste, habilitalo en los ajustes del navegador.'
+      );
+    }
     const st = await this.status();
     if (!st.configured || !st.publicKey) throw new Error('Los avisos al celular todavía no están activos en Cultiveta.');
-    const permission = await Notification.requestPermission();
-    if (permission !== 'granted') throw new Error('Sin permiso no te podemos avisar. Si lo bloqueaste, habilitalo en los ajustes del navegador.');
     const reg = await registration();
     const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(st.publicKey) }));
     const status = await api<Omit<PushStatus, 'publicKey'>>('/api/push/subscribe', { method: 'POST', body: JSON.stringify({ subscription: sub.toJSON() }) });
+    storageSet(ENABLED_KEY, '1');
+    storageSet(REFRESH_KEY, String(Date.now()));
     return { ...status, publicKey: st.publicKey };
+  },
+
+  /**
+   * Al abrir la app (como mucho una vez por día): si este celular tenía los avisos activados, se vuelve a anotar.
+   * El iPhone a veces da de baja la suscripción sin avisar a nadie (por ejemplo, después de una actualización);
+   * con el permiso ya dado no hace falta tocar nada: se renueva sola. Si falla, no pasa nada.
+   */
+  async keepAlive(): Promise<void> {
+    try {
+      if (pushSupport() !== 'ok' || Notification.permission !== 'granted') return;
+      if (Date.now() - Number(storageGet(REFRESH_KEY) || 0) < REFRESH_EVERY_MS) return;
+      const reg = await registration();
+      const existing = await reg.pushManager.getSubscription();
+      // sin suscripción y sin haberlos activado acá: la persona no los quiere en este celular
+      if (!existing && storageGet(ENABLED_KEY) !== '1') return;
+      storageSet(ENABLED_KEY, '1');
+      const st = await this.status();
+      if (!st.configured || !st.publicKey) return;
+      const sub = existing || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(st.publicKey) }));
+      await api('/api/push/subscribe', { method: 'POST', body: JSON.stringify({ subscription: sub.toJSON() }) });
+      storageSet(REFRESH_KEY, String(Date.now()));
+    } catch {
+      /* sin conexión o sin permiso: se intenta la próxima vez */
+    }
   },
 
   /** Deja de avisar a este celular. */
   async disable(): Promise<void> {
+    storageSet(ENABLED_KEY, null);
     const sub = await currentSubscription();
     if (!sub) return;
     await api('/api/push/unsubscribe', { method: 'POST', body: JSON.stringify({ endpoint: sub.endpoint }) });
