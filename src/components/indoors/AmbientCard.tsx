@@ -36,7 +36,7 @@ export const AmbientCard: React.FC<AmbientCardProps> = ({ ambient, crops, onOpen
     >
       <div className="relative aspect-[2/1] w-full bg-icon-bg overflow-hidden" data-cover={exterior ? 'exterior' : 'interior'}>
         {!imageFailed ? (
-          <img src={ambientCoverImage(ambient)} alt="" loading="lazy" onError={() => setImageFailed(true)} className="w-full h-full object-cover" />
+          <img src={ambientCoverImage(ambient, crops)} alt="" loading="lazy" onError={() => setImageFailed(true)} className="w-full h-full object-cover" />
         ) : (
           <div className="w-full h-full flex items-center justify-center text-brand">
             <Sprout className="w-10 h-10 stroke-[1.5]" aria-hidden="true" />

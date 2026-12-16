@@ -128,20 +128,29 @@ export function latestUploadedPhotoUrl(photos: PhotoRecord[], cropId: string): s
 }
 
 /**
- * Portadas fijas de las tarjetas de cultivo: una para interior y otra para exterior.
- * Proporción 2:1 (recomendado 1600 × 800 px). Invernadero usa la de exterior (luz natural).
+ * Portadas fijas de las tarjetas de cultivo y de ambiente. Proporción 2:1 (1600 × 800 px).
+ * Interior: una en vegetativo y otra en flora, según la etapa. Exterior e invernadero: la de exterior (luz natural).
  */
 export const CROP_COVER_IMAGES = {
-  interior: '/portadas/interior.webp',
+  'indoor-vege': '/portadas/indoor-vege.webp',
+  'indoor-flora': '/portadas/indoor-flora.webp',
   exterior: '/portadas/exterior.webp',
 } as const;
 
 export type CropCoverKind = keyof typeof CROP_COVER_IMAGES;
 
-export function getCropCoverKind(crop: Pick<Cultivation, 'type'>): CropCoverKind {
-  return crop.type === 'Outdoor' || crop.type === 'Invernadero' ? 'exterior' : 'interior';
+/** Etapas que se ven como flora: desde la prefloración en adelante (también lo cosechado). */
+const FLORA_STAGES = new Set(['prefloración', 'floración', 'maduración', ...POST_HARVEST_STAGES]);
+
+export function isFloraStage(stage: string | undefined): boolean {
+  return FLORA_STAGES.has((stage || '').trim().toLowerCase());
 }
 
-export function getCropCoverImage(crop: Pick<Cultivation, 'type'>): string {
+export function getCropCoverKind(crop: Pick<Cultivation, 'type'> & Partial<Pick<Cultivation, 'currentStage'>>): CropCoverKind {
+  if (crop.type === 'Outdoor' || crop.type === 'Invernadero') return 'exterior';
+  return isFloraStage(crop.currentStage) ? 'indoor-flora' : 'indoor-vege';
+}
+
+export function getCropCoverImage(crop: Pick<Cultivation, 'type'> & Partial<Pick<Cultivation, 'currentStage'>>): string {
   return CROP_COVER_IMAGES[getCropCoverKind(crop)];
 }

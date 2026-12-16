@@ -126,7 +126,7 @@ export const AmbientDetailView: React.FC<AmbientDetailViewProps> = ({
 
       <section className="cultiveta-card overflow-hidden">
         <div className="relative aspect-[2/1] w-full bg-icon-bg" data-cover={exterior ? 'exterior' : 'interior'}>
-          {!coverFailed && <img src={ambientCoverImage(ambient)} alt="" onError={() => setCoverFailed(true)} className="w-full h-full object-cover" />}
+          {!coverFailed && <img src={ambientCoverImage(ambient, crops)} alt="" onError={() => setCoverFailed(true)} className="w-full h-full object-cover" />}
           <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent" />
           <div className="absolute left-4 right-4 bottom-3 flex items-end justify-between gap-3">
             <div className="min-w-0">

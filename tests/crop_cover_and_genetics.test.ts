@@ -3,7 +3,7 @@
  *
  * SUITE: PORTADA FIJA (INTERIOR / EXTERIOR) Y GENÉTICAS DENTRO DEL CULTIVO
  *
- * 1. Interior → portada de interior; exterior e invernadero → portada de exterior.
+ * 1. Interior → portada de interior en vegetativo o en flora según la etapa; exterior e invernadero → exterior.
  * 2. La tarjeta del Inicio usa esa portada con proporción fija 2:1.
  * 3. Genética del catálogo (banco + nombre): dominancia, rinde, floración y aroma del catálogo.
  * 4. Varias genéticas con plantas por genética.
@@ -18,6 +18,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Cultivation, Genetics } from '../src/types';
 import { CROP_COVER_IMAGES, getCropCoverImage, getCropCoverKind } from '../src/utils/cropCardInfo';
+import { ambientCoverImage } from '../src/utils/indoors';
 import { resolveCropGenetics } from '../src/utils/cropGenetics';
 import { GENETICS_DATABASE } from '../src/data/predefinedGenetics';
 import { ActiveCropCard } from '../src/components/dashboard/ActiveCropCard';
@@ -66,8 +67,15 @@ async function run() {
   console.log('   PORTADA FIJA Y GENÉTICAS DENTRO DEL CULTIVO');
   console.log('================================================================\n');
 
-  await check('1. Interior → interior; exterior e invernadero → exterior', () => {
-    assert(getCropCoverKind({ type: 'Indoor' }) === 'interior', 'interior');
+  await check('1. Interior → vege o flora según la etapa; exterior e invernadero → exterior', () => {
+    assert(getCropCoverKind({ type: 'Indoor' }) === 'indoor-vege', 'interior sin etapa');
+    for (const st of ['Germinación', 'Plántula', 'Vegetativo'] as const) assert(getCropCoverKind({ type: 'Indoor', currentStage: st }) === 'indoor-vege', st);
+    for (const st of ['Prefloración', 'Floración', 'Maduración', 'Cosecha', 'Secado'] as const) assert(getCropCoverKind({ type: 'Indoor', currentStage: st }) === 'indoor-flora', st);
+    assert(getCropCoverKind({ type: 'Outdoor', currentStage: 'Floración' }) === 'exterior', 'exterior en flora');
+    assert(getCropCoverImage({ type: 'Indoor', currentStage: 'Floración' }) === '/portadas/indoor-flora.webp', 'ruta de flora');
+    assert(ambientCoverImage({ environment: 'indoor' }, [{ currentStage: 'Vegetativo' }]) === CROP_COVER_IMAGES['indoor-vege'], 'ambiente en vege');
+    assert(ambientCoverImage({ environment: 'indoor' }, [{ currentStage: 'Vegetativo' }, { currentStage: 'Floración' }]) === CROP_COVER_IMAGES['indoor-flora'], 'ambiente con uno en flora');
+    assert(ambientCoverImage({ environment: 'exterior' }, [{ currentStage: 'Floración' }]) === CROP_COVER_IMAGES.exterior, 'ambiente exterior');
     assert(getCropCoverKind({ type: 'Outdoor' }) === 'exterior', 'exterior');
     assert(getCropCoverKind({ type: 'Invernadero' }) === 'exterior', 'invernadero');
     assert(getCropCoverImage({ type: 'Outdoor' }) === CROP_COVER_IMAGES.exterior, 'ruta de exterior');
@@ -87,9 +95,9 @@ async function run() {
   await check('2. La tarjeta del Inicio usa la portada fija con proporción 2:1', () => {
     const inCover = container.querySelector('[data-crop-card="in"] [data-cover]') as HTMLElement;
     const outCover = container.querySelector('[data-crop-card="out"] [data-cover]') as HTMLElement;
-    assert(inCover?.dataset.cover === 'interior' && outCover?.dataset.cover === 'exterior', 'tipo de portada');
+    assert(inCover?.dataset.cover === 'indoor-vege' && outCover?.dataset.cover === 'exterior', 'tipo de portada');
     assert(inCover.className.includes('aspect-[2/1]'), `clases: ${inCover.className}`);
-    assert(inCover.querySelector('img')?.getAttribute('src') === CROP_COVER_IMAGES.interior, 'imagen de interior');
+    assert(inCover.querySelector('img')?.getAttribute('src') === CROP_COVER_IMAGES['indoor-vege'], 'imagen de interior en vege');
     assert(outCover.querySelector('img')?.getAttribute('src') === CROP_COVER_IMAGES.exterior, 'imagen de exterior');
   });
 

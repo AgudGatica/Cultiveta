@@ -4,7 +4,7 @@
  * ambiente interior comparten su luz; el resto (plantas, genéticas, etapas) sigue siendo de cada cultivo.
  */
 import type { Cultivation, CultivationType, Genetics, GeneticsCatalogPhoto, Indoor, IndoorKind } from '../types';
-import { CROP_COVER_IMAGES, getCropDayLabel, isCropFinished } from './cropCardInfo';
+import { CROP_COVER_IMAGES, getCropDayLabel, isCropFinished, isFloraStage } from './cropCardInfo';
 import { resolveCropGenetics, type CropGeneticsCard } from './cropGenetics';
 import { buildCultivationStageSchedule } from './growthStageUtils';
 
@@ -20,8 +20,12 @@ export const INDOOR_KINDS: Record<IndoorKind, string> = { ...AMBIENT_KINDS.indoo
 /** Interior o exterior (los ambientes viejos, sin el dato, son interiores). */
 export const ambientEnvironment = (a: Pick<Indoor, 'environment'>): AmbientEnvironment => (a.environment === 'exterior' ? 'exterior' : 'indoor');
 export const isExteriorAmbient = (a: Pick<Indoor, 'environment'>) => ambientEnvironment(a) === 'exterior';
-/** La foto de portada: la de interior o la de exterior (las mismas de los cultivos). */
-export const ambientCoverImage = (a: Pick<Indoor, 'environment'>) => CROP_COVER_IMAGES[isExteriorAmbient(a) ? 'exterior' : 'interior'];
+/**
+ * La foto de portada (las mismas de los cultivos): exterior, o interior en flora si alguno de sus cultivos activos ya
+ * está en flora (la luz es una sola para todo el ambiente), y si no, interior en vegetativo.
+ */
+export const ambientCoverImage = (a: Pick<Indoor, 'environment'>, crops: ReadonlyArray<Pick<Cultivation, 'currentStage'>> = []) =>
+  CROP_COVER_IMAGES[isExteriorAmbient(a) ? 'exterior' : crops.some((c) => isFloraStage(c.currentStage)) ? 'indoor-flora' : 'indoor-vege'];
 /** Interior/exterior de un tipo de cultivo. */
 export const environmentForCropType = (t: CultivationType | undefined): AmbientEnvironment => (t === 'Outdoor' || t === 'Invernadero' ? 'exterior' : 'indoor');
 /** Tipo de cultivo que corresponde a un ambiente (para crear cultivos adentro). */
