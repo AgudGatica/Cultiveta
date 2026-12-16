@@ -13,6 +13,9 @@
     "test": "tsx tests/run_all_tests.ts"
   },
   "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource/archivo-black": "^5.3.1",
+    "@fontsource/permanent-marker": "^5.3.1",
     "@google/genai": "^2.4.0",
     "@tailwindcss/vite": "^4.1.14",
     "@vitejs/plugin-react": "^5.0.4",

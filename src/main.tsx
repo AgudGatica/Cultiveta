@@ -3,6 +3,11 @@ import {createRoot} from 'react-dom/client';
 import {BrowserRouter} from 'react-router';
 import App from './App.tsx';
 import './index.css';
+// Tema "Barrio" y sus letras (van con la app: no dependen de Google ni de tener conexión)
+import '@fontsource/permanent-marker/latin.css';
+import '@fontsource/archivo-black/latin.css';
+import '@fontsource-variable/bricolage-grotesque/wght.css';
+import './barrio.css';
 import { isIOS, isStandalone } from './utils/platform';
 
 createRoot(document.getElementById('root')!).render(

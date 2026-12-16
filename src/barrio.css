@@ -1,0 +1,242 @@
+/* ==========================================================================
+   CULTIVETA · TEMA "BARRIO"
+   Pared gris violácea con aerosol, tarjetas de papel con marco negro y sombra dura, títulos de graffiti.
+
+   Se prende con data-tema="barrio" en <html> (index.html). Sin ese atributo la app vuelve a "Océano"
+   (los colores de src/index.css), sin tocar nada más.
+   Va después de index.css y fuera de las capas de Tailwind: por eso le gana a sus clases.
+   ========================================================================== */
+
+/* ---------- Colores ---------- */
+html[data-tema='barrio'] {
+  --color-ocean-0: #4B4855;
+  --color-ocean-20: #7A5CFF;
+  --color-ocean-40: #5B45D6;
+  --color-ocean-60: #3B2C9E;
+  --color-ocean-80: #35313F;
+  --color-ocean-100: #2F2D38;
+  --color-ink: #111111;
+  --color-ink-muted: #2B2B2B;
+  --color-ink-subtle: #4A4A4A;
+  --color-primary: #E8FF3A;
+  --color-brand: #D10F66;
+  --color-brand-deep: #111111;
+  --color-brand-soft: #E8FF3A;
+  --color-brand-softer: #F9FFC2;
+  --color-accent: #E8FF3A;
+  --color-logo-dot: #FF2E93;
+  --color-card: #FFFDF4;
+  --color-surface: #F6F2E6;
+  --color-line: #111111;
+  --color-track: #ECE6D4;
+  --color-chip-line: #111111;
+  --color-icon-bg: #E8FF3A;
+  --color-ok-bg: #D9FF4A;
+  --color-ok-ink: #111111;
+  --color-ok-line: #111111;
+  --color-warn-bg: #FFE14D;
+  --color-warn-line: #FFC400;
+  --color-warn-ink: #111111;
+  --radius-card: 6px;
+  --shadow-card: 6px 6px 0 #111;
+  --barrio-marca: 'Permanent Marker', cursive;
+  --barrio-cartel: 'Archivo Black', 'Arial Black', sans-serif;
+  --barrio-texto: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+}
+
+/* ---------- Fondo: la pared ---------- */
+html[data-tema='barrio'] body { background: #3B3845; font-family: var(--barrio-texto); }
+html[data-tema='barrio'] .cultiveta-page-background {
+  background:
+    radial-gradient(circle at 12% 14%, rgba(104, 78, 240, 0.52) 0 9%, rgba(104, 78, 240, 0.18) 18%, transparent 30%),
+    radial-gradient(circle at 92% 30%, rgba(140, 100, 250, 0.48) 0 7%, rgba(140, 100, 250, 0.16) 16%, transparent 28%),
+    radial-gradient(circle at 20% 64%, rgba(72, 60, 210, 0.48) 0 8%, rgba(72, 60, 210, 0.16) 17%, transparent 29%),
+    radial-gradient(circle at 80% 86%, rgba(132, 70, 230, 0.42) 0 7%, transparent 24%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #4B4855, #2F2D38);
+}
+html[data-tema='barrio'] .cultiveta-page-background::after {
+  content: 'CULTIVÁ' / '';
+  position: absolute;
+  top: 34%;
+  left: -6%;
+  font-family: var(--barrio-marca);
+  font-size: 9rem;
+  color: rgba(190, 175, 255, 0.08);
+  transform: rotate(-14deg);
+  white-space: nowrap;
+}
+
+/* ---------- Letras ---------- */
+html[data-tema='barrio'] h2,
+html[data-tema='barrio'] h3,
+html[data-tema='barrio'] .font-black:not(.cultiveta-on-gradient),
+html[data-tema='barrio'] .font-extrabold:not(.cultiveta-on-gradient) { font-family: var(--barrio-cartel); font-weight: 400; letter-spacing: 0.01em; }
+/* Graffiti: los títulos de pantalla (no los que van sobre una foto de portada) */
+html[data-tema='barrio'] h1:not([data-cover] *),
+html[data-tema='barrio'] :is(h1, h2).cultiveta-on-gradient:not([data-cover] *) {
+  font-family: var(--barrio-marca);
+  font-weight: 400;
+  font-size: clamp(1.6rem, 8vw, 2.15rem);
+  line-height: 1.05;
+  color: #E8FF3A;
+  text-shadow: 2px 2px 0 #111;
+  text-transform: uppercase;
+  overflow-wrap: break-word;
+  transform: rotate(-2.5deg);
+  transform-origin: left;
+}
+html[data-tema='barrio'] h2.cultiveta-on-gradient:not([data-cover] *) { font-size: 1.4rem; transform: rotate(-1deg); }
+/* Sobre papel: las mismas letras, con borde para que el amarillo se lea */
+html[data-tema='barrio'] :is(.bg-white, .bg-card, .cultiveta-card) h1:not([data-cover] *) { text-shadow: 3px 3px 0 #111, -1px -1px 0 #111, 1px -1px 0 #111, -1px 1px 0 #111; }
+@media (min-width: 1024px) {
+  html[data-tema='barrio'] :is(.bg-white, .bg-card, .cultiveta-card) h1:not([data-cover] *) { font-size: 1.6rem; }
+}
+/* Bajadas sobre la pared: letra normal, como un cartelito */
+html[data-tema='barrio'] :not(h1, h2).cultiveta-on-gradient:not([data-cover] *) { color: #FFFDF4; text-shadow: 2px 2px 0 #111; }
+
+/* ---------- Tarjetas: papel, marco negro y sombra dura ---------- */
+html[data-tema='barrio'] .bg-white,
+html[data-tema='barrio'] .bg-card,
+html[data-tema='barrio'] :is([class^='bg-white/'], [class*=' bg-white/']),
+html[data-tema='barrio'] .cultiveta-card,
+html[data-tema='barrio'] .cultiveta-editorial-surface {
+  background-color: #FFFDF4;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='p'%3E%3CfeTurbulence baseFrequency='.7' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .35 0 0 0 0 .25 0 0 0 .08 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23p)'/%3E%3C/svg%3E");
+  border: 3px solid #111 !important;
+  border-radius: 6px !important;
+  box-shadow: 6px 6px 0 #111;
+}
+/* Una adentro de otra: un solo marco fuerte, el de afuera */
+html[data-tema='barrio'] :is(.bg-white, .bg-card, .cultiveta-card) :is(.bg-white, .bg-card, .cultiveta-card, .cultiveta-editorial-surface, [class^='bg-white/'], [class*=' bg-white/']) {
+  border-width: 2px !important;
+  box-shadow: none;
+}
+/* Barras de avance, perillas y puntos: no son tarjetas */
+html[data-tema='barrio'] .rounded-full:is(.bg-white, .bg-primary, [class^='bg-white/'], [class*=' bg-white/']):is(.h-1, .h-1\.5, .h-2, .h-2\.5, .h-3, .h-4, .h-5, .h-full) {
+  background-image: none;
+  border: 0 !important;
+  border-radius: 9999px !important;
+  box-shadow: none;
+}
+/* Velos decorativos (círculos de fondo) */
+html[data-tema='barrio'] :is([class^='bg-white/'], [class*=' bg-white/']).absolute:empty {
+  background: rgba(255, 255, 255, 0.12) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+/* Botones translúcidos con letra blanca: sticker negro */
+html[data-tema='barrio'] :is(button, a):is([class^='bg-white/'], [class*=' bg-white/']).text-white {
+  background: #111 !important;
+  color: #E8FF3A !important;
+  border: 2px solid #E8FF3A !important;
+  box-shadow: 3px 3px 0 #FF2E93;
+  backdrop-filter: none;
+}
+html[data-tema='barrio'] main [class*='rounded-']:not(.rounded-full) { border-radius: 6px; }
+html[data-tema='barrio'] main .border { border-width: 2px; }
+html[data-tema='barrio'] main [class*='border-black/'] { border-color: #111; }
+html[data-tema='barrio'] main img { filter: contrast(1.12) saturate(1.2); }
+
+/* Tarjetas de ambiente: pegadas con cinta, un poco torcidas */
+html[data-tema='barrio'] [data-ambient-card] { position: relative; transform: rotate(-0.9deg); }
+html[data-tema='barrio'] [data-ambient-card]:nth-of-type(even) { transform: rotate(0.8deg); }
+html[data-tema='barrio'] [data-ambient-card]::before {
+  content: '';
+  position: absolute;
+  z-index: 5;
+  top: -14px;
+  left: 50%;
+  width: 110px;
+  height: 30px;
+  transform: translateX(-50%) rotate(-4deg);
+  background: rgba(232, 255, 58, 0.78);
+  clip-path: polygon(3% 0, 97% 6%, 100% 90%, 0 100%);
+  pointer-events: none;
+}
+
+/* ---------- Botones: stickers ---------- */
+html[data-tema='barrio'] .bg-brand-deep { background: #111; color: #E8FF3A; }
+html[data-tema='barrio'] .bg-brand-deep .text-white,
+html[data-tema='barrio'] .bg-brand-deep.text-white { color: #E8FF3A; }
+html[data-tema='barrio'] .bg-primary { background: #FF2E93; color: #111; border: 3px solid #111; box-shadow: 4px 4px 0 #111; }
+html[data-tema='barrio'] :is(.cultiveta-btn-secondary, .cultiveta-btn-primary, .cultiveta-btn-green) {
+  border: 2px solid #111;
+  border-radius: 6px;
+  box-shadow: 3px 3px 0 #111;
+  color: #111;
+}
+html[data-tema='barrio'] .cultiveta-btn-secondary { background: #FFFDF4; }
+html[data-tema='barrio'] :is(.cultiveta-btn-primary, .cultiveta-btn-green) { background: #E8FF3A; }
+html[data-tema='barrio'] .cultiveta-btn-danger { border-radius: 6px; }
+html[data-tema='barrio'] .cultiveta-back-pill {
+  background: #111;
+  color: #E8FF3A;
+  border: 2px solid #E8FF3A;
+  border-radius: 6px;
+  box-shadow: 3px 3px 0 #FF2E93;
+}
+html[data-tema='barrio'] main button.rounded-full { border-radius: 6px; }
+/* Al tocarlos se hunden sobre su sombra */
+html[data-tema='barrio'] :is(.cultiveta-btn-secondary, .cultiveta-btn-primary, .cultiveta-btn-green, .cultiveta-back-pill):active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #111;
+}
+
+/* ---------- Encabezado y barra de abajo ---------- */
+html[data-tema='barrio'] header.sticky { background: #E8FF3A; backdrop-filter: none; }
+html[data-tema='barrio'] header .text-primary { color: #FF2E93; }
+html[data-tema='barrio'] #mobile-bottom-nav {
+  background: #111;
+  border: 0 !important;
+  border-top: 3px solid #E8FF3A !important;
+  border-radius: 0 !important;
+  box-shadow: none;
+}
+html[data-tema='barrio'] #mobile-bottom-nav button { color: #FFFDF4; }
+html[data-tema='barrio'] #mobile-bottom-nav .bg-brand-deep { background: #FF2E93; color: #111; border: 2px solid #E8FF3A; }
+
+/* ---------- Ventanas ---------- */
+html[data-tema='barrio'] .cultiveta-modal-container {
+  background-color: #FFFDF4;
+  border: 3px solid #111;
+  border-radius: 8px;
+  box-shadow: 8px 8px 0 #111;
+}
+html[data-tema='barrio'] .cultiveta-modal-container [class*='rounded-']:not(.rounded-full) { border-radius: 6px; }
+html[data-tema='barrio'] .cultiveta-modal-container :is(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea) {
+  border: 2px solid #111;
+  border-radius: 6px;
+  background-color: #FFF;
+}
+
+/* El pie fijo con los botones es parte de la ventana, no otra tarjeta */
+html[data-tema='barrio'] .cultiveta-modal-container .sticky:is(.bg-white, .bg-card, [class^='bg-white/'], [class*=' bg-white/']) {
+  border: 0 !important;
+  border-top: 2px solid #111 !important;
+  border-radius: 0 !important;
+  box-shadow: none;
+}
+/* Menús que suben desde abajo (el «+» y «Más») */
+html[data-tema='barrio'] .fixed > [class*='rounded-t-'] { border: 3px solid #111; border-bottom: 0; border-radius: 8px 8px 0 0; }
+html[data-tema='barrio'] .fixed > [class*='rounded-t-'] [class*='rounded-']:not(.rounded-full) { border-radius: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-tema='barrio'] :is(.cultiveta-btn-secondary, .cultiveta-btn-primary, .cultiveta-btn-green, .cultiveta-back-pill):active:not(:disabled) { transform: none; }
+}
+
+/* ---------- Que todo se lea ---------- */
+/* Estrellas y acentos sobre papel: el amarillo ahí no se ve (sobre negro sí) */
+html[data-tema='barrio'] :is(.bg-white, .bg-card, .cultiveta-card) .text-accent:not(.bg-brand-deep *, [class*='bg-black/'] *) { color: #D10F66; }
+/* El color de las líneas (negro) también se usa de fondo en botones y contadores: ahí va cartón */
+html[data-tema='barrio'] :is(.bg-line, .hover\:bg-line:hover, .hover\:bg-chip-line:hover) { background-color: #DDD5C0; }
+/* Etiquetas translúcidas dentro de un cartel negro */
+html[data-tema='barrio'] .bg-brand-deep :is([class^='bg-white/'], [class*=' bg-white/']) {
+  background: #2B2B2B;
+  border: 2px solid #E8FF3A !important;
+  box-shadow: none;
+}
+/* Un solo graffiti para todos los títulos sobre la pared */
+html[data-tema='barrio'] main h1:not([data-cover] *, .bg-white *, .bg-card *, .cultiveta-card *) { font-family: var(--barrio-marca) !important; }
+html[data-tema='barrio'] main button.rounded-full { border-color: #111; }
+html[data-tema='barrio'] aside [class*='rounded-']:not(.rounded-full) { border-radius: 6px; }
