@@ -83,10 +83,8 @@ html[data-tema='barrio'] :is(h1, h2).cultiveta-on-gradient:not([data-cover] *) {
   text-shadow: 2px 2px 0 #111;
   text-transform: uppercase;
   overflow-wrap: break-word;
-  transform: rotate(-2.5deg);
-  transform-origin: left;
 }
-html[data-tema='barrio'] h2.cultiveta-on-gradient:not([data-cover] *) { font-size: 1.4rem; transform: rotate(-1deg); }
+html[data-tema='barrio'] h2.cultiveta-on-gradient:not([data-cover] *) { font-size: 1.4rem; }
 /* Sobre papel: las mismas letras, con borde para que el amarillo se lea */
 html[data-tema='barrio'] :is(.bg-white, .bg-card, .cultiveta-card) h1:not([data-cover] *) { text-shadow: 3px 3px 0 #111, -1px -1px 0 #111, 1px -1px 0 #111, -1px 1px 0 #111; }
 @media (min-width: 1024px) {
@@ -138,22 +136,9 @@ html[data-tema='barrio'] main .border { border-width: 2px; }
 html[data-tema='barrio'] main [class*='border-black/'] { border-color: #111; }
 html[data-tema='barrio'] main img { filter: contrast(1.12) saturate(1.2); }
 
-/* Tarjetas de ambiente: pegadas con cinta, un poco torcidas */
+/* Tarjetas de ambiente: un poco torcidas, como pegadas a mano */
 html[data-tema='barrio'] [data-ambient-card] { position: relative; transform: rotate(-0.9deg); }
 html[data-tema='barrio'] [data-ambient-card]:nth-of-type(even) { transform: rotate(0.8deg); }
-html[data-tema='barrio'] [data-ambient-card]::before {
-  content: '';
-  position: absolute;
-  z-index: 5;
-  top: -14px;
-  left: 50%;
-  width: 110px;
-  height: 30px;
-  transform: translateX(-50%) rotate(-4deg);
-  background: rgba(232, 255, 58, 0.78);
-  clip-path: polygon(3% 0, 97% 6%, 100% 90%, 0 100%);
-  pointer-events: none;
-}
 
 /* ---------- Botones: stickers ---------- */
 html[data-tema='barrio'] .bg-brand-deep { background: #111; color: #E8FF3A; }
