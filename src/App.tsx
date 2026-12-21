@@ -1451,6 +1451,7 @@ export default function App() {
             userId={currentUser.uid}
             cultivations={cultivations.filter((c) => !c.isFinished)}
             defaultCultivationId={selectedCultivationId || undefined}
+            indoors={indoors}
             onPhotoUploaded={(photo, triggerAI) => {
               if (photo.syncStatus === 'queued' || photo.isPendingSync) {
                 showToast('📸 Fotografía guardada localmente (se sincronizará al conectar).');

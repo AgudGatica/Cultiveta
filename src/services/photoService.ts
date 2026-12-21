@@ -101,6 +101,7 @@ export const photoService = {
           stage: item.stage,
           category: item.category,
           caption: item.caption,
+          geneticIndexes: item.geneticIndexes,
           isDemo: item.isDemo,
           isPendingSync: true,
           createdAt: item.createdAt,
@@ -253,6 +254,7 @@ export const photoService = {
             stage: item.stage,
             category: item.category,
             caption: item.caption,
+            geneticIndexes: item.geneticIndexes,
             isDemo: item.isDemo,
             isPendingSync: true,
             createdAt: item.createdAt,
@@ -341,6 +343,8 @@ export const photoService = {
     stage: CultivationStageName;
     category: PhotoCategory;
     caption?: string;
+    /** Genéticas del cultivo que salen en la foto (sin dato: todo el cultivo). */
+    geneticIndexes?: number[];
     isDemo?: boolean;
     previewUrl?: string; // Mantenido para retrocompatibilidad de firma, pero ignorado para persistencia
   }): Promise<{ photo: PhotoRecord; enqueuedOffline: boolean }> {
@@ -365,6 +369,7 @@ export const photoService = {
       stage: params.stage,
       category: params.category,
       caption: params.caption,
+      geneticIndexes: params.geneticIndexes,
       isDemo: params.isDemo,
     });
 
@@ -382,6 +387,7 @@ export const photoService = {
       stage: params.stage,
       category: params.category,
       caption: params.caption,
+      geneticIndexes: params.geneticIndexes,
       isDemo: params.isDemo,
       isPendingSync: true,
       createdAt: new Date().toISOString(),

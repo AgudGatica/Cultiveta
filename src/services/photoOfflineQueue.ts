@@ -26,6 +26,7 @@ export interface QueuedOfflinePhoto {
   stage: CultivationStageName;
   category: PhotoCategory;
   caption?: string;
+  geneticIndexes?: number[];
   isDemo?: boolean;
   status: QueuePhotoStatus;
   retryCount: number;
@@ -336,6 +337,7 @@ function normalizeRecord(raw: any): QueuedOfflinePhoto {
     stage: raw.stage || 'Vegetativo',
     category: raw.category || 'planta completa',
     caption: raw.caption,
+    geneticIndexes: Array.isArray(raw.geneticIndexes) ? raw.geneticIndexes : undefined,
     isDemo: raw.isDemo,
     status,
     retryCount: typeof raw.retryCount === 'number' ? raw.retryCount : 0,
@@ -537,6 +539,7 @@ export const photoOfflineQueue = {
     stage: CultivationStageName;
     category: PhotoCategory;
     caption?: string;
+    geneticIndexes?: number[];
     isDemo?: boolean;
   }): Promise<QueuedOfflinePhoto> {
     const ext = params.fileName.split('.').pop() || 'jpg';
@@ -557,6 +560,7 @@ export const photoOfflineQueue = {
       stage: params.stage,
       category: params.category,
       caption: params.caption,
+      geneticIndexes: params.geneticIndexes,
       isDemo: params.isDemo,
       status: 'queued',
       retryCount: 0,
@@ -585,6 +589,7 @@ export const photoOfflineQueue = {
       stage: queuedItem.stage,
       category: queuedItem.category,
       caption: queuedItem.caption,
+      geneticIndexes: queuedItem.geneticIndexes,
       isDemo: queuedItem.isDemo,
       isPendingSync: true,
       createdAt: queuedItem.createdAt,
@@ -2146,6 +2151,7 @@ export const photoOfflineQueue = {
       stage: item.stage,
       category: item.category,
       caption: item.caption,
+      geneticIndexes: item.geneticIndexes,
       isDemo: item.isDemo,
       isPendingSync: false,
       createdAt: item.createdAt,

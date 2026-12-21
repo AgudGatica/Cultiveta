@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   X,
   Camera,
@@ -10,7 +10,8 @@ import {
   Info,
   CheckCircle2
 } from 'lucide-react';
-import { Cultivation, PhotoCategory, PhotoRecord, CultivationStageName } from '../../types';
+import { Cultivation, Indoor, PhotoCategory, PhotoRecord, CultivationStageName } from '../../types';
+import { groupTags, photoScopes, scopeForCrop, tagKey, tagOptions } from '../../utils/photoTags';
 import { photoService } from '../../services/photoService';
 import { PhotoPrepError, preparePhoto } from '../../services/imagePrep';
 import { parseLocalDate } from '../../utils/growthStageUtils';
@@ -21,6 +22,10 @@ interface PhotoUploadModalProps {
   userId: string;
   cultivations: Cultivation[];
   defaultCultivationId?: string;
+  /** Con los ambientes se elige dónde se sacó la foto y se marcan las genéticas que salen en ella. */
+  indoors?: Indoor[];
+  /** Genética de la que se abrió la ventana (ya marcada). */
+  defaultGeneticIndex?: number;
   onPhotoUploaded: (photo: PhotoRecord, triggerAI?: boolean) => void;
 }
 
@@ -52,8 +57,38 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
   userId,
   cultivations,
   defaultCultivationId,
+  indoors,
+  defaultGeneticIndex,
   onPhotoUploaded,
 }) => {
+  // Dónde se sacó la foto y qué genéticas salen (solo si la app pasa los ambientes)
+  const scopes = useMemo(() => (indoors ? photoScopes(cultivations, indoors) : null), [cultivations, indoors]);
+  const [scopeId, setScopeId] = useState(() => (scopes ? (scopeForCrop(scopes, defaultCultivationId) || scopes[0])?.id || '' : ''));
+  const scope = scopes?.find((x) => x.id === scopeId) || null;
+  const options = useMemo(() => (scope ? tagOptions(scope.crops) : []), [scope]);
+  const [tags, setTags] = useState<Set<string>>(() => {
+    if (!scope) return new Set();
+    const all = tagOptions(scope.crops);
+    if (defaultCultivationId && scope.crops.some((c) => c.id === defaultCultivationId)) {
+      if (defaultGeneticIndex !== undefined) return new Set([tagKey(defaultCultivationId, defaultGeneticIndex)]);
+      return new Set(all.filter((o) => o.cropId === defaultCultivationId).map((o) => o.key));
+    }
+    return new Set(all.map((o) => o.key));
+  });
+  const groups = useMemo(() => (scope ? groupTags(tags, scope.crops) : []), [scope, tags]);
+  const chooseScope = (id: string) => {
+    setScopeId(id);
+    const next = scopes?.find((x) => x.id === id);
+    setTags(new Set(next ? tagOptions(next.crops).map((o) => o.key) : []));
+  };
+  const toggleTag = (key: string) =>
+    setTags((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+
   const [cultivationId, setCultivationId] = useState(defaultCultivationId || (cultivations[0]?.id || ''));
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -92,6 +127,10 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
       cleanupObjectUrl();
     };
   }, []);
+
+  useEffect(() => {
+    if (scope && groups[0] && groups[0].crop.id !== cultivationId) setCultivationId(groups[0].crop.id);
+  }, [scope, groups, cultivationId]);
 
   const selectedCrop = cultivations.find((c) => c.id === cultivationId);
 
@@ -188,15 +227,15 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
   };
 
   // Cálculo preciso de dayOfCultivation usando la fecha de la evidencia, no hoy (FASE 4)
-  const calculateEvidenceDay = (): number => {
-    if (!selectedCrop?.startDate || !date) return 1;
+  const calculateEvidenceDay = (crop: Cultivation | undefined = selectedCrop): number => {
+    if (!crop?.startDate || !date) return 1;
     try {
       const [ey, em, ed] = date.split('-').map(Number);
       if (!ey || !em || !ed) return 1;
       const evidenceLocal = new Date(ey, em - 1, ed);
 
       // medianoche local del día de inicio (new Date("YYYY-MM-DD") daba un día de más en Argentina)
-      const startLocal = parseLocalDate(selectedCrop.startDate);
+      const startLocal = parseLocalDate(crop.startDate);
       if (!startLocal) return 1;
 
       const diffDays = Math.round((evidenceLocal.getTime() - startLocal.getTime()) / (1000 * 60 * 60 * 24)) + 1;
@@ -208,7 +247,11 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!cultivationId) {
+    if (scope && !groups.length) {
+      setError('Marcá al menos una genética que salga en la foto.');
+      return;
+    }
+    if (!scope && !cultivationId) {
       setError('Por favor selecciona un cultivo.');
       return;
     }
@@ -221,23 +264,28 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
       setLoading(true);
       setError(null);
 
-      const dayOfCultivation = calculateEvidenceDay();
-
+      // Una foto por cultivo marcado (con las genéticas que salen); sin ambientes, la del cultivo elegido.
+      const targets = scope ? groups : [{ crop: selectedCrop!, geneticIndexes: undefined as number[] | undefined }];
       // Guardar de forma resiliente separando Storage, Firestore, IndexedDB y UI.
       // NO se envía el Object URL efímero del modal para no persistir URLs blob: que se revocarán al cerrar.
-      const result = await photoService.savePhotoWithOfflineFallback({
-        userId,
-        cultivationId,
-        file: selectedFile,
-        date,
-        dayOfCultivation,
-        stage,
-        category,
-        caption: caption.trim() || undefined,
-        isDemo: selectedCrop?.isDemo,
-      });
-
-      onPhotoUploaded(result.photo, analyzeWithAI);
+      let first = true;
+      for (const target of targets) {
+        const result = await photoService.savePhotoWithOfflineFallback({
+          userId,
+          cultivationId: target.crop.id,
+          file: selectedFile,
+          date,
+          dayOfCultivation: calculateEvidenceDay(target.crop),
+          // Con varios cultivos, cada uno con su etapa actual; con uno, la que se eligió
+          stage: targets.length === 1 ? stage : target.crop.currentStage,
+          category,
+          caption: caption.trim() || undefined,
+          geneticIndexes: target.geneticIndexes,
+          isDemo: target.crop.isDemo,
+        });
+        onPhotoUploaded(result.photo, first && analyzeWithAI);
+        first = false;
+      }
       onClose();
     } catch (err: unknown) {
       console.error('Error al guardar fotografía:', err);
@@ -289,6 +337,23 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-4 max-h-[72vh] overflow-y-auto pr-1">
           {/* Cultivo y Fecha de Evidencia */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {scope ? (
+            <div>
+              <label htmlFor="photo-scope-select" className="block text-xs font-bold text-ink mb-1">Ambiente *</label>
+              <select
+                id="photo-scope-select"
+                value={scopeId}
+                onChange={(e) => chooseScope(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-2xl bg-surface border border-line text-ink text-xs focus:outline-hidden focus:border-brand cursor-pointer font-medium"
+              >
+                {scopes!.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            ) : (
             <div>
               <label className="block text-xs font-bold text-ink mb-1">Cultivo *</label>
               <select
@@ -305,6 +370,7 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
                 ))}
               </select>
             </div>
+            )}
 
             <div>
               <label className="block text-xs font-bold text-ink mb-1">
@@ -323,6 +389,47 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
             </div>
           </div>
 
+          {scope && (
+            <fieldset id="photo-genetics-tags">
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <legend className="text-xs font-bold text-ink">¿Qué genéticas salen en la foto? *</legend>
+                {options.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setTags(tags.size === options.length ? new Set() : new Set(options.map((o) => o.key)))}
+                    className="text-xs font-bold text-brand hover:underline cursor-pointer"
+                  >
+                    {tags.size === options.length ? 'Ninguna' : 'Todas'}
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {options.map((o) => {
+                  const on = tags.has(o.key);
+                  const twoCrops = scope.crops.length > 1;
+                  return (
+                    <button
+                      key={o.key}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => toggleTag(o.key)}
+                      className={`min-h-10 px-3 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${on ? 'bg-brand-deep text-white border-brand-deep' : 'bg-surface text-ink border-line hover:border-brand'}`}
+                    >
+                      {on && <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />}
+                      <span>{o.name}</span>
+                      {twoCrops && <span className="font-medium opacity-75">· {o.cropName}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-xs text-ink-muted mt-1.5">
+                {tags.size
+                  ? `La foto queda en ${tags.size === 1 ? 'esa genética' : `las ${tags.size} genéticas marcadas`}.`
+                  : 'Marcá al menos una.'}
+              </p>
+            </fieldset>
+          )}
+
           {dateWarning && (
             <div className="p-3 rounded-2xl bg-warn-line/20 border border-warn-line/40 text-ink text-xs font-medium flex items-start gap-2">
               <Info className="w-3.5 h-3.5 text-ink shrink-0 mt-0.5" />
@@ -332,6 +439,9 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
 
           {/* Etapa fenológica específica para esta fotografía */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {groups.length > 1 ? (
+            <p className="text-xs text-ink-muted self-center">Cada cultivo la guarda con su etapa actual.</p>
+            ) : (
             <div>
               <label className="block text-xs font-bold text-ink mb-1">
                 Etapa en esta fecha *
@@ -349,6 +459,7 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
                 ))}
               </select>
             </div>
+            )}
 
             <div>
               <label className="block text-xs font-bold text-ink mb-1">Categoría</label>

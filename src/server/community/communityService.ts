@@ -9,6 +9,7 @@
 import crypto from 'crypto';
 import type { Cultivation, DiaryEntry, EnvironmentRecord, Indoor, PhotoRecord, Watering } from '../../types';
 import { stripImageMetadata } from '../../utils/imageMetadata';
+import { photoShowsGenetic } from '../../utils/photoTags';
 import {
   MAX_GROWLOG_PHOTOS,
   avatarColorFor,
@@ -330,7 +331,9 @@ export class CommunityService {
       crop.indoorId ? this.db.get<Indoor>(`indoors/${crop.indoorId}`) : Promise.resolve(null),
     ]);
 
-    const publicPhotos = await this.syncPhotos(uid, id, photos.map((p) => ({ ...p.data, id: p.id })), existing?.photos || []);
+    // Solo las fotos en las que sale esta genética (las de todo el cultivo y las que la marcaron)
+    const ofGenetic = photos.map((p) => ({ ...p.data, id: p.id })).filter((p) => photoShowsGenetic(p, crop.id, index));
+    const publicPhotos = await this.syncPhotos(uid, id, ofGenetic, existing?.photos || []);
     const g = buildGrowlog({
       id,
       crop,

@@ -20,6 +20,7 @@ import { ShareGrowlogModal } from '../community/ShareGrowlogModal';
 import { communityService, growlogFor, useCommunityMe } from '../../services/communityService';
 import { dec } from '../../utils/formatNumber';
 import { GeneticPhoto } from '../genetics/GeneticPhoto';
+import { photoShowsGenetic } from '../../utils/photoTags';
 
 interface GeneticDetailViewProps {
   /** Ambiente donde está (para volver y para moverla). */
@@ -97,7 +98,8 @@ export const GeneticDetailView: React.FC<GeneticDetailViewProps> = ({
     () => waterings.filter((w) => w.cultivationId === crop.id).sort((a, b) => `${b.date} ${b.time || ''}`.localeCompare(`${a.date} ${a.time || ''}`)),
     [waterings, crop.id]
   );
-  const cropPhotos = useMemo(() => photos.filter((p) => p.cultivationId === crop.id), [photos, crop.id]);
+  // Las fotos del cultivo en las que sale esta genética (las de todo el cultivo y las que la marcaron)
+  const cropPhotos = useMemo(() => photos.filter((p) => photoShowsGenetic(p, crop.id, index)), [photos, crop.id, index]);
   const cropDiary = useMemo(() => diaryEntries.filter((d) => d.cultivationId === crop.id), [diaryEntries, crop.id]);
   const latestPhoto = useMemo(() => [...cropPhotos].sort((a, b) => b.date.localeCompare(a.date))[0], [cropPhotos]);
   const [tab, setTab] = useState<Tab>('resumen');

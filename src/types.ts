@@ -414,6 +414,8 @@ export interface PhotoRecord {
   stage: CultivationStageName;
   category: PhotoCategory;
   caption?: string;
+  /** Genéticas del cultivo que salen en la foto (posiciones en su lista). Sin dato: es de todo el cultivo. */
+  geneticIndexes?: number[];
   isDemo?: boolean;
   aiAnalysisId?: string;
   isPendingSync?: boolean;

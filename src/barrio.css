@@ -55,17 +55,6 @@ html[data-tema='barrio'] .cultiveta-page-background {
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"),
     linear-gradient(180deg, #4B4855, #2F2D38);
 }
-html[data-tema='barrio'] .cultiveta-page-background::after {
-  content: 'CULTIVÁ' / '';
-  position: absolute;
-  top: 34%;
-  left: -6%;
-  font-family: var(--barrio-marca);
-  font-size: 9rem;
-  color: rgba(190, 175, 255, 0.08);
-  transform: rotate(-14deg);
-  white-space: nowrap;
-}
 
 /* ---------- Letras ---------- */
 html[data-tema='barrio'] h2,
