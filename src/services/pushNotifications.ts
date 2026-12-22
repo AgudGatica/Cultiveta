@@ -12,6 +12,7 @@ export { isIOS, isStandalone };
 export interface PushSettings {
   resumen: boolean;
   summaryHour: number;
+  semana: boolean;
   clima: boolean;
   equipos: boolean;
   comunidad: boolean;

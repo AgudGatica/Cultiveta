@@ -136,7 +136,7 @@ async function run() {
     Object.defineProperty(nav, 'serviceWorker', { value: { register: async () => reg, ready: Promise.resolve(reg) }, configurable: true });
     pushNotifications.status = async () => {
       order.push('estado');
-      return { configured: true, subscribed: false, devices: [], settings: { resumen: true, summaryHour: 9, clima: true, equipos: true, comunidad: true }, publicKey: 'BKey' };
+      return { configured: true, subscribed: false, devices: [], settings: { resumen: true, summaryHour: 9, semana: true, clima: true, equipos: true, comunidad: true }, publicKey: 'BKey' };
     };
     (globalThis as any).fetch = async (url: string, init: any) => {
       if (String(url).includes('/api/push/subscribe')) subscribed.push(JSON.parse(init.body));

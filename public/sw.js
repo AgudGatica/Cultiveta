@@ -115,7 +115,7 @@ self.addEventListener('message', (event) => {
   }
 });
 
-// Avisos al celular: el servidor manda { title, body, url, tag } (src/server/push/pushService.ts)
+// Avisos al celular: el servidor manda { title, body, url, tag, late } (src/server/push/pushService.ts)
 // - Con la app abierta y a la vista no aparece notificación: la app lo muestra adentro.
 // - Si llegan varios de golpe (el celular estuvo sin señal), suena solo el primero; los demás entran callados.
 // - El de clima es uno solo en la bandeja: reemplaza a los de clima anteriores (también a los viejos, uno por planta).
@@ -135,7 +135,9 @@ async function isApplePush() {
 }
 
 async function showPush(data) {
-  const title = data.title || 'Cultiveta';
+  // "Son las 4:20" solo si de verdad llegó a esa hora: más tarde va el otro título
+  const late = data.late && Date.now() > data.late.after ? data.late.title : '';
+  const title = late || data.title || 'Cultiveta';
   const body =
     data.body ||
     data.description ||

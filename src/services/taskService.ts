@@ -1,8 +1,12 @@
 import { Cultivation, Watering, EnvironmentRecord, CultivationTask, Genetics, Harvest } from '../types';
 import { authFetch } from './apiClient';
 import { buildDailyTasks } from '../utils/dailyTasks';
+import { addDays, getLocalTodayDateOnly } from '../utils/growthStageUtils';
 
 const COMPLETED_TASKS_KEY_PREFIX = 'cultiveta_completed_tasks_';
+const REMINDERS_KEY_PREFIX = 'cultiveta_reminders_';
+/** Un recordatorio que nadie marcó como hecho se deja de mostrar después de estos días. */
+const REMINDER_DAYS = 7;
 
 export const taskService = {
   getStorageKey(userId: string): string {
@@ -46,6 +50,30 @@ export const taskService = {
     }
   },
 
+  /** Lo que la persona sumó a "Para hoy" (desde "Tu semana"). Queda en este dispositivo, igual que las tareas marcadas. */
+  getReminders(userId: string): CultivationTask[] {
+    try {
+      const list: CultivationTask[] = JSON.parse(localStorage.getItem(REMINDERS_KEY_PREFIX + userId) || '[]');
+      const oldest = addDays(getLocalTodayDateOnly(), -REMINDER_DAYS);
+      return list.filter((t) => t.dueDate > oldest);
+    } catch {
+      return [];
+    }
+  },
+
+  addReminders(userId: string, items: Array<Pick<CultivationTask, 'id' | 'cultivationId' | 'cultivationName' | 'title' | 'description'>>): void {
+    const saved = this.getReminders(userId);
+    const fresh = items
+      .filter((i) => !saved.some((t) => t.id === i.id))
+      .map((i): CultivationTask => ({ ...i, type: 'custom', dueDate: getLocalTodayDateOnly(), urgency: 'today', priority: 'high', isCompleted: false, categoryLabel: 'Tu semana' }));
+    try {
+      localStorage.setItem(REMINDERS_KEY_PREFIX + userId, JSON.stringify([...saved, ...fresh]));
+      window.dispatchEvent(new CustomEvent('cultiveta_task_updated'));
+    } catch (err) {
+      console.warn('No se pudieron guardar los recordatorios en este dispositivo', err);
+    }
+  },
+
   /**
    * Fetch server-generated tasks (e.g. Sincronización Inversa / Alertas Climáticas de Gemini)
    */
@@ -73,7 +101,7 @@ export const taskService = {
     geneticsList: Genetics[] = [],
     harvests: ReadonlyArray<Pick<Harvest, 'cultivationId'>> = []
   ): CultivationTask[] {
-    return buildDailyTasks(cultivations, waterings, envRecords, this.getCompletedTaskMap(userId), serverTasks, geneticsList, harvests);
+    return buildDailyTasks(cultivations, waterings, envRecords, this.getCompletedTaskMap(userId), [...serverTasks, ...this.getReminders(userId)], geneticsList, harvests);
   },
 
   /**

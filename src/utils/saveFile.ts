@@ -36,12 +36,15 @@ function download(blob: Blob, fileName: string): void {
 export async function saveFile(
   blob: Blob,
   fileName: string,
-  /** downloadIfNeedsTap: si el iPhone pide otro toque, se descarga igual en vez de devolver 'needs_tap'. */
-  opts: { ios?: boolean; downloadIfNeedsTap?: boolean } = {}
+  /**
+   * downloadIfNeedsTap: si el iPhone pide otro toque, se descarga igual en vez de devolver 'needs_tap'.
+   * share: abrir el menú de compartir también en Android (si el navegador no lo tiene, se descarga).
+   */
+  opts: { ios?: boolean; share?: boolean; downloadIfNeedsTap?: boolean } = {}
 ): Promise<SaveFileResult> {
-  const ios = opts.ios ?? isIOS();
+  const viaMenu = opts.share || (opts.ios ?? isIOS());
   const nav = (typeof navigator !== 'undefined' ? navigator : {}) as ShareNav;
-  if (ios && typeof nav.share === 'function' && typeof File === 'function') {
+  if (viaMenu && typeof nav.share === 'function' && typeof File === 'function') {
     const file = new File([blob], fileName, { type: blob.type || 'application/octet-stream' });
     if (typeof nav.canShare !== 'function' || nav.canShare({ files: [file] })) {
       try {

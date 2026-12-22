@@ -184,7 +184,7 @@ async function run() {
   (window as any).PushManager = function () {};
   let askedByModal = 0;
   (window as any).Notification = (globalThis as any).Notification = { permission: 'default', requestPermission: async () => (askedByModal++, 'granted') };
-  const settings = { resumen: true, summaryHour: 9, clima: true, equipos: true, comunidad: true };
+  const settings = { resumen: true, summaryHour: 9, semana: true, clima: true, equipos: true, comunidad: true };
   const realPush = { ...pushNotifications };
   const realFetch = globalThis.fetch;
 

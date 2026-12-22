@@ -33,6 +33,8 @@ const VIEW_PATHS: Record<Exclude<AppView, 'cultivation_detail' | 'indoor_detail'
   community_admin: '/comunidad/denuncias',
 };
 
+export const RECAP_PATH = '/ia/semana';
+
 /** Cosechas se unió con Cultivos: /cosechas es una dirección vieja que lleva a /cultivos. */
 export function isLegacyHarvestsPath(pathname: string): boolean {
   return (pathname.replace(/\/+$/, '') || '/') === '/cosechas';
@@ -45,7 +47,7 @@ export function pathForView(view: string): string {
 }
 
 /** Pantalla, cultivo, ambiente y genética a partir de la URL. Cualquier ruta desconocida muestra el Jardín. */
-export function parseAppRoute(pathname: string): { view: AppView; cultivationId: string | null; indoorId: string | null; geneticIndex?: number | null; growlogId?: string; handle?: string } {
+export function parseAppRoute(pathname: string): { view: AppView; cultivationId: string | null; indoorId: string | null; geneticIndex?: number | null; growlogId?: string; handle?: string; recap?: boolean } {
   const clean = pathname.replace(/\/+$/, '') || '/';
   const growlog = /^\/comunidad\/growlog\/([^/]+)$/.exec(clean);
   if (growlog) return { view: 'growlog', cultivationId: null, indoorId: null, growlogId: decodeURIComponent(growlog[1]) };
@@ -67,6 +69,8 @@ export function parseAppRoute(pathname: string): { view: AppView; cultivationId:
   if (isLegacyHarvestsPath(clean)) {
     return { view: 'cultivations', cultivationId: null, indoorId: null };
   }
+  // "Tu semana" se abre encima de Cultiveta IA; el aviso de los domingos lleva acá
+  if (clean === RECAP_PATH) return { view: 'ai_assistant', cultivationId: null, indoorId: null, recap: true };
   const entry = Object.entries(VIEW_PATHS).find(([, path]) => path === clean);
   return { view: (entry ? entry[0] : 'dashboard') as AppView, cultivationId: null, indoorId: null };
 }

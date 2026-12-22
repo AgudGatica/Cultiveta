@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { User } from 'firebase/auth';
-import { AppView, isLegacyHarvestsPath, parseAppRoute, pathForGenetic, pathForGrower, pathForGrowlog, pathForIndoor, pathForView } from './appRoutes';
+import { AppView, RECAP_PATH, isLegacyHarvestsPath, parseAppRoute, pathForGenetic, pathForGrower, pathForGrowlog, pathForIndoor, pathForView } from './appRoutes';
 import { authService } from './services/authService';
 import { cultivationService } from './services/cultivationService';
 import { wateringService } from './services/wateringService';
@@ -562,7 +562,7 @@ export default function App() {
     const handlePushInApp = (e: Event) => {
       const msg = (e as CustomEvent<{ title?: string; tag?: string }>).detail;
       if (!msg?.title || String(msg.tag || '').startsWith('clima')) return;
-      showToast(msg.title);
+      showToast(msg.tag === 'semana' ? 'Son las 4:20: tu semana está lista en Cultiveta IA' : msg.title);
     };
 
     const handleNotifClicked = (e: Event) => {
@@ -1248,6 +1248,12 @@ export default function App() {
               photos={photos}
               diaryEntries={diaryEntries}
               harvests={harvests}
+              indoors={indoors}
+              userId={currentUser.uid}
+              isRecapOpen={!!route.recap}
+              onOpenRecap={() => navigate(RECAP_PATH, { state: { fromApp: true } })}
+              // Desde el aviso no hay pantalla anterior: queda en Cultiveta IA
+              onCloseRecap={() => (location.state?.fromApp ? navigate(-1) : navigate('/ia', { replace: true }))}
             />
           )}
 

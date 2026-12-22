@@ -1,8 +1,8 @@
 /**
  * tests/partial_timeline_history.test.ts
  *
- * SUITE DE PRUEBAS: HISTORIAL PARCIALMENTE CONOCIDO, CRONOLOGÍA POR ETAPAS,
- * FORMULARIO DE CULTIVO & RESUMEN SEMANAL IA (17 CASOS)
+ * SUITE DE PRUEBAS: HISTORIAL PARCIALMENTE CONOCIDO, CRONOLOGÍA POR ETAPAS
+ * & FORMULARIO DE CULTIVO (14 CASOS)
  *
  * 1. Germinación unknown.
  * 2. Plántula unknown.
@@ -18,9 +18,6 @@
  * 12. Cambio a Floración respeta 2026-09-27 en vez de hoy.
  * 13. floweringStartDate = 2026-09-27.
  * 14. Vegetativo.actualEndDate = Floración.actualStartDate.
- * 15. getWeeklySummary no crea dummy Indoor.
- * 16. getWeeklySummary no inventa Vegetativo.
- * 17. getWeeklySummary no inventa stageStartDate.
  */
 
 import './helpers/setupDom';
@@ -39,7 +36,6 @@ import {
 } from '../src/utils/growthStageUtils';
 import { CultivationFormModal } from '../src/components/cultivations/CultivationFormModal';
 import { cultivationService } from '../src/services/cultivationService';
-import { aiService } from '../src/services/aiService';
 
 // Configurar entorno DOM para pruebas de formulario y UI
 
@@ -52,7 +48,7 @@ function assert(condition: any, message: string) {
 
 async function run() {
   console.log('\n================================================================');
-  console.log('   PRUEBAS: HISTORIAL PARCIALMENTE CONOCIDO & IA (17 CASOS)   ');
+  console.log('   PRUEBAS: HISTORIAL PARCIALMENTE CONOCIDO (14 CASOS)   ');
   console.log('================================================================\n');
 
   let passed = 0;
@@ -532,63 +528,8 @@ async function run() {
     recordFail('14. Vegetativo.actualEndDate = Floración.actualStartDate', e);
   }
 
-  // 15. getWeeklySummary no crea dummy Indoor.
-  // 16. getWeeklySummary no inventa Vegetativo.
-  // 17. getWeeklySummary no inventa stageStartDate.
-  try {
-    let capturedBody: any = null;
-    const origFetch = globalThis.fetch;
-    (globalThis as any).fetch = async (url: string, init?: any) => {
-      if (url === '/api/ai/weekly-summary' || url === '/api/ai/summary') {
-        capturedBody = JSON.parse(init?.body || '{}');
-        return {
-          ok: true,
-          json: async () => ({
-            summary: 'Resumen semanal basado exclusivamente en métricas reales de los cultivos evaluados.',
-          }),
-        };
-      }
-      return origFetch(url, init);
-    };
-
-    const weeklyRes = await aiService.getWeeklySummary({
-      cultivations: [
-        { name: 'Amnesia Haze', stage: 'Floración', genetics: 'Amnesia' },
-      ],
-      wateringsCount: 4,
-      recentEnvAvg: { tempC: 24.5, humidityPct: 52 },
-    });
-
-    (globalThis as any).fetch = origFetch;
-
-    assert(weeklyRes && weeklyRes.length > 0, 'getWeeklySummary debe retornar texto');
-
-    // 15. getWeeklySummary no crea dummy Indoor
-    assert(
-      capturedBody?.cultivation?.type !== 'Indoor',
-      `getWeeklySummary NO debe fabricar dummy type Indoor. Payload capturado: ${JSON.stringify(capturedBody)}`
-    );
-    recordPass('15. getWeeklySummary no crea dummy Indoor');
-
-    // 16. getWeeklySummary no inventa Vegetativo
-    assert(
-      capturedBody?.cultivation?.currentStage !== 'Vegetativo',
-      `getWeeklySummary NO debe forzar currentStage Vegetativo. Payload capturado: ${JSON.stringify(capturedBody)}`
-    );
-    recordPass('16. getWeeklySummary no inventa Vegetativo');
-
-    // 17. getWeeklySummary no inventa stageStartDate
-    assert(
-      !capturedBody?.cultivation?.stageStartDate,
-      `getWeeklySummary NO debe inventar un stageStartDate ficticio. Payload capturado: ${JSON.stringify(capturedBody)}`
-    );
-    recordPass('17. getWeeklySummary no inventa stageStartDate');
-  } catch (e) {
-    recordFail('15, 16 o 17. getWeeklySummary no inventa datos agronómicos ficticios', e);
-  }
-
   console.log('\n================================================================');
-  console.log(` RESULTADO PARTIAL TIMELINE HISTORY: ${passed} pasadas, ${failed} fallidas de 17`);
+  console.log(` RESULTADO PARTIAL TIMELINE HISTORY: ${passed} pasadas, ${failed} fallidas de 14`);
   console.log('================================================================\n');
 
   if (failed > 0) {

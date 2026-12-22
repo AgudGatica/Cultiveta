@@ -13,7 +13,7 @@
  *     el mismo error de equipos como mucho cada 6 h.
  *  6. Ganchos: la Comunidad avisa cada aviso nuevo de la campana; Equipos avisa un error nuevo de la revisión.
  *  7. Las tareas del Inicio y las del servidor son las mismas.
- *  8. Service worker: muestra el aviso del servidor y al tocarlo abre su lugar.
+ *  8. Service worker: muestra el aviso del servidor (con otro título si llega tarde) y al tocarlo abre su lugar.
  *  9. Ajustes → "Avisos al celular": iPhone sin instalar, activar, preferencias, hora, prueba y desactivar.
  * 10. Inicio: la tarjeta "¿Te avisamos cuándo regar?" aparece una sola vez.
  * 5b. Clima: un aviso para todas las plantas, uno por hora, sin repetir una condición en el día; si el celular
@@ -198,7 +198,7 @@ async function run() {
     await rejects(svc.subscribe('u1', { ...SUB(1), endpoint: 'https://mi-servidor.com/robar' }), /no mandó una suscripción válida/);
 
     // Alguien creó (con la regla general de Firestore) el documento de u1 con su propio celular
-    await store.set('u1', { userId: 'atacante', subscriptions: [{ endpoint: SUB(9).endpoint, keys: SUB(9).keys, device: 'Android', createdAt: '' }], settings: { resumen: true, summaryHour: 9, clima: true, equipos: true, comunidad: true }, sent: {}, updatedAt: '' });
+    await store.set('u1', { userId: 'atacante', subscriptions: [{ endpoint: SUB(9).endpoint, keys: SUB(9).keys, device: 'Android', createdAt: '' }], settings: { resumen: true, summaryHour: 9, semana: true, clima: true, equipos: true, comunidad: true }, sent: {}, updatedAt: '' });
     assert((await svc.status('u1')).devices.length === 0 && (await store.listUserIds()).length === 0, 'un documento de otra cuenta no cuenta');
     await svc.climateAlert('u1', { title: 'x', description: 'y', cultivationId: 'c1' });
     assert(sender.sent.length === 0, 'y no le llega nada al atacante');
@@ -207,7 +207,7 @@ async function run() {
     assert(doc!.userId === 'u1' && doc!.subscriptions.length === 1 && doc!.subscriptions[0].endpoint === SUB(1).endpoint, 'al activar, queda solo lo de u1');
 
     // Un endpoint que no es de un servicio de push (cargado a mano en Firestore) no se usa y se saca
-    await store.set('u2', { userId: 'u2', subscriptions: [{ endpoint: 'https://mi-servidor.com/x', keys: SUB(1).keys, device: 'Android', createdAt: '' }, { endpoint: SUB(2).endpoint, keys: SUB(2).keys, device: 'Android', createdAt: '' }], settings: { resumen: true, summaryHour: 9, clima: true, equipos: true, comunidad: true }, sent: {}, updatedAt: '' });
+    await store.set('u2', { userId: 'u2', subscriptions: [{ endpoint: 'https://mi-servidor.com/x', keys: SUB(1).keys, device: 'Android', createdAt: '' }, { endpoint: SUB(2).endpoint, keys: SUB(2).keys, device: 'Android', createdAt: '' }], settings: { resumen: true, summaryHour: 9, semana: true, clima: true, equipos: true, comunidad: true }, sent: {}, updatedAt: '' });
     await svc.climateAlert('u2', { title: 'x', description: 'y', cultivationId: 'c1' });
     assert(sender.sent.length === 1 && sender.sent[0].endpoint === SUB(2).endpoint && (await store.get('u2'))!.subscriptions.length === 1, 'solo al servicio de push');
   });
@@ -391,6 +391,12 @@ async function run() {
     handlers.push({ data: { json: () => ({ title: 'x', body: 'y', url: 'https://otro-sitio.com' }) }, waitUntil: (p: Promise<any>) => wait.push(p) });
     await Promise.all(wait);
     assert(shown[1].options.data.url === '/', 'solo lugares de la app');
+    // "Tu semana": si llega mucho después de las 16:20 no dice "son las 4:20"
+    for (const after of [Date.now() + 60_000, Date.now() - 60_000]) {
+      handlers.push({ data: { json: () => ({ title: 'Son las 4:20', body: 'z', url: '/ia/semana', tag: 'semana', late: { after, title: 'Te está esperando' } }) }, waitUntil: (p: Promise<any>) => wait.push(p) });
+      await Promise.all(wait);
+    }
+    assert(shown[2].title === 'Son las 4:20' && shown[3].title === 'Te está esperando' && shown[3].options.data.url === '/ia/semana', JSON.stringify(shown.slice(2)));
     const notification = (url: string) => ({ notification: { close: () => {}, data: { url } }, waitUntil: (p: Promise<any>) => wait.push(p) });
     handlers.notificationclick(notification('/equipos'));
     await Promise.all(wait);
@@ -436,7 +442,7 @@ async function run() {
     (window as any).Notification = (globalThis as any).Notification = { permission: o.permission || 'default', requestPermission: async () => 'granted' };
   };
   const real = { ...pushNotifications };
-  const settings = { resumen: true, summaryHour: 9, clima: true, equipos: true, comunidad: true };
+  const settings = { resumen: true, summaryHour: 9, semana: true, clima: true, equipos: true, comunidad: true };
   const calls: any[] = [];
   const mockApi = (subscribed: boolean, configured = true) => {
     Object.assign(pushNotifications, {
@@ -478,7 +484,7 @@ async function run() {
       assert(c.querySelector('#push-settings')?.getAttribute('data-subscribed') === 'false' && c.querySelector('#push-enable'), 'botón para activar');
       await click(c.querySelector('#push-enable'));
       assert(calls.includes('enable') && c.querySelector('#push-settings')?.getAttribute('data-subscribed') === 'true' && /Activados/.test(c.textContent || ''), 'activado');
-      assert(c.querySelectorAll('#push-settings ul li').length === 4 && (c.querySelector('#push-summary-hour') as HTMLSelectElement).value === '9', 'cuatro avisos y la hora');
+      assert(c.querySelectorAll('#push-settings ul li').length === 5 && (c.querySelector('#push-summary-hour') as HTMLSelectElement).value === '9', 'cinco avisos y la hora');
       await click(c.querySelector('#push-toggle-comunidad'));
       assert(calls.some((x) => x?.comunidad === false) && !(c.querySelector('#push-toggle-comunidad') as HTMLInputElement).checked, 'apagar Comunidad');
       // tocar el interruptor (no el texto) también lo cambia

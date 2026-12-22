@@ -91,8 +91,10 @@ export const TodayTasksCard: React.FC<TodayTasksCardProps> = ({
   );
 
   const groups = useMemo(() => groupTodayTasks(todayTasks, cultivations), [todayTasks, cultivations]);
-  const visible = showAll ? groups : groups.slice(0, VISIBLE_TASKS);
-  const hiddenCount = groups.length - VISIBLE_TASKS;
+  // lo que la persona sumó desde "Tu semana" no se esconde detrás de «Ver más»
+  const firstOnes = groups.filter((g, i) => i < VISIBLE_TASKS || g.tasks[0].type === 'custom');
+  const visible = showAll ? groups : firstOnes;
+  const hiddenCount = groups.length - firstOnes.length;
 
   const handleComplete = async (group: TodayTaskGroup) => {
     const task = group.tasks[0];

@@ -19,6 +19,7 @@ import {
   CultivationIntelligenceContext,
 } from '../types';
 import { cleanFirestoreData } from '../utils/firestoreUtils';
+import type { PhotoComment } from '../utils/weeklyRecap';
 
 export interface CultivationAnalysisContext {
   id?: string;
@@ -287,35 +288,11 @@ export const aiService = {
     return await response.json();
   },
 
-  async getWeeklySummary(params: {
-    cultivations: { name: string; stage: string; genetics?: string }[];
-    wateringsCount: number;
-    /** null cuando no hay medición: nunca se envía un valor supuesto. */
-    recentEnvAvg: { tempC: number | null; humidityPct: number | null };
-  }): Promise<string> {
-    const cropNames =
-      params.cultivations.map((c) => `${c.name} (${c.stage || 'Sin etapa'})`).join(', ') ||
-      'Cultivos activos';
-
-    try {
-      const headers = await getAuthHeaders();
-      const response = await fetch('/api/ai/weekly-summary', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(params),
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        if (data.summary) return data.summary;
-      }
-    } catch {
-      // Continuar con fallback determinista basado exclusivamente en métricas reales
-    }
-
-    const tempText = params.recentEnvAvg.tempC !== null ? `${params.recentEnvAvg.tempC} °C` : 'temperatura sin medir';
-    const humText = params.recentEnvAvg.humidityPct !== null ? `${params.recentEnvAvg.humidityPct} % HR` : 'humedad sin medir';
-    return `Resumen semanal: ${params.cultivations.length} cultivo(s) en seguimiento (${cropNames}). Riegos en los últimos 7 días: ${params.wateringsCount}. Última medición: ${tempText} y ${humText}.`;
+  /** Lo que Cultiveta IA vio en los pares de fotos de "Tu semana" (src/server/recap/weeklyRecapService.ts). */
+  async getPhotoComments(pairs: string[]): Promise<Record<string, PhotoComment>> {
+    const response = await fetch('/api/semana', { method: 'POST', headers: await getAuthHeaders(), body: JSON.stringify({ pairs }) });
+    if (!response.ok) throw new Error('No se pudieron comparar las fotos de la semana.');
+    return (await response.json()).comments || {};
   },
 
   async comparePhotos(params: {

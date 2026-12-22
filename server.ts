@@ -11,7 +11,7 @@ import { getFirestore, Firestore, FieldValue } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import crypto from 'crypto';
 import multer from 'multer';
-import { CultivationTask } from './src/types';
+import type { CultivationTask, PhotoRecord } from './src/types';
 import { verifyAdminRole, isRequestAdmin } from './src/server/adminAuthMiddleware';
 import { validateImageBuffer } from './src/server/imageValidation';
 import { stripImageMetadata } from './src/utils/imageMetadata';
@@ -26,6 +26,9 @@ import { EwelinkError } from './src/server/devices/ewelinkClient';
 import { ShellyError } from './src/server/devices/shellyClient';
 import webpush from 'web-push';
 import { FirestorePushStore, MemoryPushStore, PushError, PushService, vapidKeysFromSecret, type ClimateAlertInput, type DayData, type PushSender } from './src/server/push/pushService';
+import { FirestoreRecapStore, MemoryRecapStore, WeeklyRecapService, pairPrompt, parseComment } from './src/server/recap/weeklyRecapService';
+import { MAX_PAIRS, type WeekRange, type WeekRecords } from './src/utils/weeklyRecap';
+import { addDays } from './src/utils/growthStageUtils';
 import { isCropFinished } from './src/utils/cropCardInfo';
 import { checkStorageAccess } from './src/server/storageCheck';
 import { firebaseAuthProxy } from './src/server/firebaseAuthProxy';
@@ -815,46 +818,6 @@ Responde en JSON con:
     res.json(parsedSummary);
   } catch (error: any) {
     return sendServerError(res, 500, 'Error generando el resumen.', error, 'ai/summary');
-  }
-});
-
-// 4b. Weekly Summary with Aggregated Real Metrics (No Invented Defaults)
-app.post('/api/ai/weekly-summary', async (req, res) => {
-  try {
-    const { cultivations, wateringsCount, recentEnvAvg } = req.body;
-    const cropNames =
-      (cultivations || []).map((c: any) => `${c.name} (${c.stage || 'Sin etapa'})`).join(', ') ||
-      'Cultivos activos';
-
-    const ai = getAIClient();
-    const prompt = `
-Genera un resumen semanal objetivo para el conjunto de cultivos activos:
-Cultivos: ${cropNames}
-Total riegos en los últimos 7 días: ${wateringsCount ?? 0}
-Promedio ambiental reciente: Temperatura ${recentEnvAvg?.tempC ?? 'N/D'}°C, Humedad ${recentEnvAvg?.humidityPct ?? 'N/D'}% HR.
-
-Responde en JSON con:
-{
-  "summary": "Resumen conciso en español de la evolución agronómica agregada sin inventar datos que no se hayan proporcionado."
-}
-`;
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.6-flash',
-      contents: prompt,
-      config: {
-        responseMimeType: 'application/json',
-      },
-    });
-
-    let parsedWeekly: any;
-    try {
-      parsedWeekly = JSON.parse(response.text || '{}');
-    } catch (parseErr) {
-      return sendServerError(res, 502, 'La IA devolvió un resumen con formato inválido.', parseErr, 'ai/weekly-summary');
-    }
-    res.json(parsedWeekly);
-  } catch (error: any) {
-    return sendServerError(res, 500, 'Error generando el resumen semanal.', error, 'ai/weekly-summary');
   }
 });
 
@@ -1715,6 +1678,7 @@ export const USER_DATA_COLLECTIONS = [
   'favoriteGenetics',
   'genetics',
   'tasks',
+  'weeklyRecaps',
   'aiUsage',
 ] as const;
 
@@ -2275,17 +2239,18 @@ if (VAPID_KEYS) {
   }
 }
 
+/** Todo lo de una persona en una colección (sin credenciales de Admin, en desarrollo local, no hay nada). */
+async function readOwn(uid: string, name: string): Promise<any[]> {
+  if (!hasAdminCredentials()) return [];
+  const snap = await getFirebaseAdmin().firestore().collection(name).where('userId', '==', uid).get();
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
 /** Cultivos, riegos y ambiente de una persona, para el resumen del día. */
 async function loadPushDay(uid: string): Promise<DayData> {
-  if (!hasAdminCredentials()) return { cultivations: [], waterings: [], envRecords: [] };
-  const db = getFirebaseAdmin().firestore();
-  const read = async (name: string) => (await db.collection(name).where('userId', '==', uid).get()).docs.map((d) => ({ id: d.id, ...d.data() }) as any);
-  const [cultivations, waterings, envRecords, harvests] = await Promise.all([
-    read('cultivations'),
-    read('waterings'),
-    read('environmentRecords'),
-    read('harvests'),
-  ]);
+  const [cultivations, waterings, envRecords, harvests] = await Promise.all(
+    ['cultivations', 'waterings', 'environmentRecords', 'harvests'].map((name) => readOwn(uid, name))
+  );
   return { cultivations, waterings, envRecords, harvests };
 }
 
@@ -2349,6 +2314,80 @@ app.post('/api/push/test', verifyFirebaseAuth, async (req, res) => {
     res.json(await pushService.test(req.userId!));
   } catch (err) {
     sendPushError(res, err, 'push/test');
+  }
+});
+
+// ─────────────────────────────────────────────────────────────
+// "TU SEMANA" (Cultiveta IA): los domingos se comparan las fotos y a las 16:20 sale el aviso
+// ─────────────────────────────────────────────────────────────
+
+/** Lo que anotó cada persona esa semana (solo los campos que hacen falta y sin los datos de ejemplo). */
+async function loadRecapWeek(week: WeekRange): Promise<Map<string, WeekRecords>> {
+  const people = new Map<string, WeekRecords>();
+  if (!hasAdminCredentials()) return people;
+  const db = getFirebaseAdmin().firestore();
+  const read = async (name: string, into: keyof WeekRecords, date: string, fields: string[] = []) => {
+    const snap = await db.collection(name).where(date, '>=', week.from).where(date, '<', addDays(week.to, 1)).select('userId', 'isDemo', date, ...fields).get();
+    for (const d of snap.docs) {
+      const { userId, isDemo, ...record } = d.data();
+      if (!userId || isDemo) continue;
+      if (!people.has(userId)) people.set(userId, { waterings: [], photos: [], envRecords: [], diaryEntries: [], harvests: [] });
+      (people.get(userId)![into] as any[]).push({ id: d.id, ...record });
+    }
+  };
+  await Promise.all([
+    read('waterings', 'waterings', 'date', ['observations', 'kind']),
+    read('photos', 'photos', 'date', ['fileSize']),
+    read('environmentRecords', 'envRecords', 'date', ['isAutoLogged']),
+    read('diaryEntries', 'diaryEntries', 'date'),
+    read('harvests', 'harvests', 'harvestDate'),
+  ]);
+  return people;
+}
+
+const weeklyRecapService = new WeeklyRecapService({
+  store: hasAdminCredentials() ? new FirestoreRecapStore(getFirebaseAdmin().firestore()) : new MemoryRecapStore(),
+  loadWeek: loadRecapWeek,
+  loadPhotos: async (uid) => {
+    const [cultivations, photos] = await Promise.all(['cultivations', 'photos'].map((name) => readOwn(uid, name)));
+    return { cultivations: cultivations.filter((c) => !c.isDemo), photos: photos.filter((p) => !p.isDemo) };
+  },
+  comment: async (uid, pair, canUseAi) => {
+    const image = (p: PhotoRecord) => resolveImagePart(uid, { photoId: p.id, cultivationId: p.cultivationId, storagePath: p.storagePath, photoBase64OrUrl: p.url });
+    const [before, after] = await Promise.all([image(pair.before), image(pair.after)]);
+    if (!before || !after) throw new Error('No se encontró el archivo de una de las fotos.');
+    if (!(await canUseAi())) throw new Error('Sin consultas a la IA por hoy.');
+    const response = await getAIClient().models.generateContent({
+      model: 'gemini-3.8-flash',
+      contents: [{ role: 'user', parts: [before, after, { text: pairPrompt(pair) }] }],
+      config: { responseMimeType: 'application/json', temperature: 0.2, abortSignal: AbortSignal.timeout(60_000) },
+    });
+    return parseComment(response.text || '', pair.plant);
+  },
+  notify: (week, message) => pushService.weeklyRecap(week, message),
+});
+
+// Los comentarios de las fotos de la semana. No va en /api/ai para no gastar una consulta del día cuando ya están hechos.
+app.post('/api/semana', verifyFirebaseAuth, async (req, res) => {
+  const userId = req.userId!;
+  const pairs = Array.isArray(req.body?.pairs) ? req.body.pairs.slice(0, MAX_PAIRS).map(String) : [];
+  try {
+    // si el contador falla no se bloquea a la persona (igual que en /api/ai)
+    res.json(await weeklyRecapService.comments(userId, pairs, () => consumeAiQuota(userId).then((q) => q.allowed, () => true)));
+  } catch (err) {
+    return sendServerError(res, 500, 'No se pudieron comparar las fotos de la semana.', err, 'semana');
+  }
+});
+
+// Una foto de la persona, para dibujarla en su afiche: Storage no deja que la página lea el archivo.
+app.post('/api/semana/foto', verifyFirebaseAuth, async (req, res) => {
+  try {
+    const { photoId, cultivationId, storagePath } = req.body || {};
+    const image = await resolveImagePart(req.userId!, { photoId: String(photoId || ''), cultivationId: String(cultivationId || ''), storagePath: storagePath ? String(storagePath) : undefined });
+    if (!image) return res.status(404).json({ error: 'No se encontró la foto.' });
+    res.set('Cache-Control', 'private, no-store').type(image.inlineData.mimeType).send(Buffer.from(image.inlineData.data, 'base64'));
+  } catch (err) {
+    return sendServerError(res, 500, 'No se pudo abrir la foto.', err, 'semana/foto');
   }
 });
 
@@ -2591,12 +2630,19 @@ app.post('/api/devices/:deviceId/command', verifyFirebaseAuth, async (req, res) 
 
 // Revisión periódica (Cloud Scheduler, cada 5 min): rellena el horario cargado en Smart Life, aplica
 // las reglas por sensor, corrige lo que quedó al revés, apaga una bomba olvidada y lee los sensores.
-// Usa el mismo secreto que el clima exterior.
+// Usa el mismo secreto que el clima exterior. Los domingos también prepara "Tu semana" y manda su aviso a las 16:20.
 app.post('/api/internal/devices-tick', async (req, res) => {
   if (!OUTDOOR_SYNC_SECRET) return res.status(503).json({ error: 'Revisión programada no configurada.' });
   if (!isValidCronSecret(req.get('x-cultiveta-cron-secret'))) return res.status(401).json({ error: 'No autorizado.' });
   try {
-    res.json({ success: true, ...(await deviceService.tickAll()) });
+    const [devices, recap] = await Promise.all([
+      deviceService.tickAll(),
+      weeklyRecapService.tick().catch((e) => {
+        console.warn('[Tu semana] Error en la revisión:', e?.message || e);
+        return {};
+      }),
+    ]);
+    res.json({ success: true, ...devices, recap });
   } catch (err) {
     return sendServerError(res, 500, 'Error en la revisión de equipos.', err, 'internal/devices-tick');
   }

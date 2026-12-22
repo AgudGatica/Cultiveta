@@ -5,6 +5,7 @@ import { Toggle } from '../common/Toggle';
 
 const CATEGORIES: Array<{ id: keyof Omit<PushSettings, 'summaryHour'>; label: string; desc: string }> = [
   { id: 'resumen', label: 'Resumen del día', desc: 'Riego, tanque, poda y cosecha: un aviso por día, solo si hay algo para hacer.' },
+  { id: 'semana', label: 'Tu semana', desc: 'Los domingos a las 4:20, cómo te fue en la semana. Solo si anotaste algo.' },
   { id: 'clima', label: 'Clima', desc: 'Temperatura y humedad fuera de rango: un solo aviso por todas tus plantas, como mucho uno por hora.' },
   { id: 'equipos', label: 'Equipos', desc: 'Si un equipo falla y cuando el riego automático riega.' },
   { id: 'comunidad', label: 'Comunidad', desc: 'Me gusta, comentarios y seguidores. No suenan de 23 a 8.' },

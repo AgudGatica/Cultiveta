@@ -6,6 +6,7 @@
  *
  * Avisos:
  * - resumen del día (riego, tanque y calendario): uno por día a la hora elegida, solo si hay algo para hacer;
+ * - tu semana: los domingos a las 16:20, solo a quien anotó algo (src/server/recap/weeklyRecapService.ts);
  * - clima: con las alertas del control de cada hora, todas las plantas en un solo aviso, como mucho uno por hora
  *   y sin repetir en el día una condición ya avisada;
  * - equipos: al momento si algo falla (el mismo error, como mucho cada 6 h) y cuando el riego automático riega;
@@ -25,18 +26,20 @@ import { buildDailyTasks } from '../../utils/dailyTasks';
 import { zonedDateKey, zonedParts } from '../devices/tz';
 import type { Firestore } from 'firebase-admin/firestore';
 
-export type PushCategory = 'resumen' | 'clima' | 'equipos' | 'comunidad';
+export type PushCategory = 'resumen' | 'semana' | 'clima' | 'equipos' | 'comunidad';
 
 export interface PushSettings {
   resumen: boolean;
   /** Hora del resumen del día (0–23, en la zona de la app). */
   summaryHour: number;
+  /** "Tu semana": los domingos a las 16:20, si la persona anotó algo. */
+  semana: boolean;
   clima: boolean;
   equipos: boolean;
   comunidad: boolean;
 }
 
-export const DEFAULT_PUSH_SETTINGS: PushSettings = { resumen: true, summaryHour: 9, clima: true, equipos: true, comunidad: true };
+export const DEFAULT_PUSH_SETTINGS: PushSettings = { resumen: true, summaryHour: 9, semana: true, clima: true, equipos: true, comunidad: true };
 
 export interface StoredSubscription {
   endpoint: string;
@@ -53,6 +56,8 @@ export interface PushDoc {
   sent: {
     /** Último día (YYYYMMDD) en que se revisó el resumen. */
     summary?: string;
+    /** Última semana avisada (el domingo en que empezó, AAAA-MM-DD). */
+    semana?: string;
     /** Último aviso de me gusta por publicación (ms). */
     likes?: Record<string, number>;
     /** Último error de equipos avisado. */
@@ -84,6 +89,8 @@ export interface PushMessage {
   body: string;
   url: string;
   tag: string;
+  /** Si llega después de ese momento (celular sin señal), se muestra este otro título. */
+  late?: { after: number; title: string };
 }
 
 export interface PushStore {
@@ -134,6 +141,8 @@ const CLIMATE_EVERY_MS = 60 * 60_000;
 /** Una alerta de clima que no llegó en 2 horas (celular apagado o sin señal) ya no se manda. */
 const CLIMATE_TTL_SECONDS = 2 * 3600;
 const DEFAULT_TTL_SECONDS = 6 * 3600;
+/** "Tu semana" se puede ver toda la semana: si el celular estaba apagado, el aviso lo espera un día. */
+const WEEKLY_TTL_SECONDS = 24 * 3600;
 const PROBLEM_EVERY_MS = 6 * 60 * 60_000;
 /** Si a la hora justa no corrió el control (o falló), el resumen sale en las 2 horas siguientes. */
 const SUMMARY_WINDOW_HOURS = 3;
@@ -336,7 +345,7 @@ export class PushService {
   async saveSettings(uid: string, input: any) {
     const d = await this.load(uid);
     const next = { ...d.settings };
-    for (const k of ['resumen', 'clima', 'equipos', 'comunidad'] as const) if (typeof input?.[k] === 'boolean') next[k] = input[k];
+    for (const k of ['resumen', 'semana', 'clima', 'equipos', 'comunidad'] as const) if (typeof input?.[k] === 'boolean') next[k] = input[k];
     if (input?.summaryHour !== undefined) {
       const h = Number(input.summaryHour);
       if (!Number.isInteger(h) || h < 0 || h > 23) throw new PushError('La hora del resumen va de 0 a 23.');
@@ -466,6 +475,29 @@ export class PushService {
         console.warn('[Avisos] No se pudo armar el resumen del día:', e?.message || e);
       }
     }
+    return { sent };
+  }
+
+  /** "Tu semana": un aviso por semana (week: el domingo en que empezó). message da null si no hay nada para contarle. */
+  async weeklyRecap(week: string, message: (uid: string) => Promise<PushMessage | null>) {
+    const one = async (uid: string): Promise<number> => {
+      try {
+        const d = await this.load(uid);
+        if (!d.settings.semana || d.sent.semana === week) return 0;
+        const msg = await message(uid);
+        if (!msg) return 0;
+        d.sent.semana = week;
+        await this.save(uid, d);
+        return (await this.deliver(uid, d, msg, 'high', { topic: 'semana', ttlSeconds: WEEKLY_TTL_SECONDS })) ? 1 : 0;
+      } catch (e: any) {
+        console.warn('[Avisos] No se pudo avisar el resumen semanal:', e?.message || e);
+        return 0;
+      }
+    };
+    const ids = await this.store.listUserIds();
+    let sent = 0;
+    // de a 10 a la vez, para que a todos les llegue a las 16:20
+    for (let i = 0; i < ids.length; i += 10) for (const n of await Promise.all(ids.slice(i, i + 10).map(one))) sent += n;
     return { sent };
   }
 

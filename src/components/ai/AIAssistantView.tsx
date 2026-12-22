@@ -23,12 +23,18 @@ import {
   PhotoRecord,
   DiaryEntry,
   Harvest,
+  Indoor,
 } from '../../types';
 import { aiService } from '../../services/aiService';
 import { condenseRecordsToKeyPoints } from '../../utils/condenseRecords';
 import { buildCultivationIntelligenceContext } from '../../services/cultivationIntelligenceService';
 import { SafeMarkdown } from './SafeMarkdown';
-import { WeeklySummaryCard } from './WeeklySummaryCard';
+import { LazyModal, lazyNamed } from '../common/LazyLoad';
+import { visibleWeek } from '../../utils/weeklyRecap';
+import { buildWeekRecap } from '../../utils/weeklyRecapCards';
+import { RecapEntry } from './weekly/RecapEntry';
+
+const RecapDeck = lazyNamed(() => import('./weekly/RecapDeck'), 'RecapDeck');
 
 export interface AIAssistantViewProps {
   cultivations: Cultivation[];
@@ -39,6 +45,12 @@ export interface AIAssistantViewProps {
   photos?: PhotoRecord[];
   diaryEntries?: DiaryEntry[];
   harvests?: Harvest[];
+  indoors: Indoor[];
+  userId: string;
+  /** "Tu semana" abierta (/ia/semana). */
+  isRecapOpen: boolean;
+  onOpenRecap: () => void;
+  onCloseRecap: () => void;
 }
 
 export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
@@ -50,7 +62,21 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
   photos = [],
   diaryEntries = [],
   harvests = [],
+  indoors,
+  userId,
+  isRecapOpen,
+  onOpenRecap,
+  onCloseRecap,
 }) => {
+  const recap = useMemo(
+    () =>
+      buildWeekRecap(
+        { cultivations, indoors, waterings: recentWaterings, envRecords: recentEnvRecords, photos, diaryEntries, harvests, geneticsList },
+        visibleWeek(Date.now())
+      ),
+    // isRecapOpen: si pasaron las 16:20 del domingo con la app abierta, al abrirla ya es la semana nueva
+    [cultivations, indoors, recentWaterings, recentEnvRecords, photos, diaryEntries, harvests, geneticsList, isRecapOpen]
+  );
   const [selectedCropId, setSelectedCropId] = useState<string>(
     activeCultivation?.id || cultivations[0]?.id || ''
   );
@@ -79,8 +105,9 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
+  // Al entrar no se baja hasta el chat: arriba está "Tu semana"
   useEffect(() => {
-    scrollToBottom();
+    if (messages.length > 1 || loading) scrollToBottom();
   }, [messages, loading]);
 
   const standardQuestions = [
@@ -218,8 +245,12 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
 
   return (
     <div className="space-y-4">
-    {/* Resumen semanal de los cultivos activos (antes en el Inicio) */}
-    <WeeklySummaryCard cultivations={cultivations} waterings={recentWaterings} envRecords={recentEnvRecords} />
+    <RecapEntry recap={recap} userId={userId} onOpen={onOpenRecap} />
+    {isRecapOpen && (
+      <LazyModal onClose={onCloseRecap}>
+        <RecapDeck recap={recap} userId={userId} onClose={onCloseRecap} />
+      </LazyModal>
+    )}
 
     <div className="bg-white rounded-3xl border border-chip-line shadow-xs flex flex-col h-[calc(100dvh-140px-env(safe-area-inset-bottom,0px))] min-h-[500px]">
       {/* Chat Top Header with Crop Context Selector and Summary Mode Switch */}
