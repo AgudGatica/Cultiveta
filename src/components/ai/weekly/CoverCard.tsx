@@ -1,6 +1,7 @@
 import React from 'react';
 import type { WeekRecap } from '../../../utils/weeklyRecapCards';
-import { delay, weekText } from './pieces';
+import { delay } from '../deck/pieces';
+import { weekText } from './dates';
 
 /** La tapa. Si se entra desde el aviso, los registros tardan un momento en llegar: mientras tanto lo dice. */
 export const CoverCard: React.FC<{ recap: WeekRecap; status: 'ready' | 'loading' | 'empty' }> = ({ recap, status }) => (

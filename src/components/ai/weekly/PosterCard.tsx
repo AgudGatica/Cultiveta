@@ -4,7 +4,8 @@ import type { PhotoRecord } from '../../../types';
 import { saveFile } from '../../../utils/saveFile';
 import type { PhotoComment } from '../../../utils/weeklyRecap';
 import { posterPhotos, type WeekRecap } from '../../../utils/weeklyRecapCards';
-import { RecapPhoto, delay, fit, shortDay, weekText } from './pieces';
+import { DeckPhoto, delay, fit } from '../deck/pieces';
+import { shortDay, weekText } from './dates';
 import { drawPoster } from './poster';
 
 interface PosterCardProps {
@@ -71,7 +72,7 @@ export const PosterCard: React.FC<PosterCardProps> = ({ recap, comments, userId,
         <div className="sem-afiche-fotos">
           {photos.map((p, i) => (
             <figure key={p.id} className="sem-pegada" style={delay(0.67 + i / 3, { '--r': '0deg' } as React.CSSProperties)}>
-              <RecapPhoto photo={p} userId={userId} alt="" />
+              <DeckPhoto photo={p} userId={userId} alt="" />
               <figcaption>{label(p)}</figcaption>
             </figure>
           ))}

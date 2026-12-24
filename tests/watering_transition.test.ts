@@ -13,13 +13,14 @@
  */
 
 import './helpers/setupDom';
+import './helpers/ignoreCss';
 import fs from 'fs';
 import path from 'path';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { WateringModal } from '../src/components/logs/WateringModal';
-import { WateringTransition, drawWaterFrame, type WaterBake } from '../src/components/logs/WateringTransition';
-import { useWateringTransition, WATERING_ANNOUNCEMENT, WATERING_TRANSITION_MS } from '../src/hooks/useWateringTransition';
+import { drawWaterFrame, type WaterBake } from '../src/components/logs/WateringTransition';
+import { useWateringTransition, wateringAnnouncement, wateringNews, WATERING_HIT_MS, WATERING_SIGN_MS, WATERING_TRANSITION_MS } from '../src/hooks/useWateringTransition';
 import { wateringService } from '../src/services/wateringService';
 import { fertilizationService } from '../src/services/fertilizationService';
 import type { Cultivation, Watering } from '../src/types';
@@ -108,7 +109,9 @@ function setInputValue(input: HTMLInputElement, value: string) {
   input.dispatchEvent(new window.Event('input', { bubbles: true }));
 }
 
-/** Igual que App.tsx: el formulario real, y la transición conectada a su onWateringAdded. */
+let WateringCelebration: typeof import('../src/components/logs/WateringCelebration').WateringCelebration;
+
+/** Igual que App.tsx: el formulario real, y el festejo conectado a su onWateringAdded. */
 const Screen: React.FC<{ onState: (s: ReturnType<typeof useWateringTransition>) => void; onClose: () => void }> = ({ onState, onClose }) => {
   const fx = useWateringTransition();
   onState(fx);
@@ -116,19 +119,21 @@ const Screen: React.FC<{ onState: (s: ReturnType<typeof useWateringTransition>) 
     React.Fragment,
     null,
     React.createElement('p', { id: 'watering-live-region', role: 'status', 'aria-live': 'polite', className: 'sr-only' }, fx.announcement),
-    fx.playKey > 0 ? React.createElement(WateringTransition, { key: fx.playKey, mode: 'reduced', onDone: () => fx.finish(fx.playKey) }) : null,
+    fx.playKey > 0 && fx.news ? React.createElement(WateringCelebration, { key: fx.playKey, watering: fx.news, xp: 10, streak: 5, mode: 'reduced', onDone: () => fx.finish(fx.playKey) }) : null,
     React.createElement(WateringModal, {
       isOpen: true,
       onClose,
       userId: crop.userId,
       cultivations: [crop],
       defaultCultivationId: crop.id,
-      onWateringAdded: () => fx.play(),
+      onWateringAdded: (w: Watering) => fx.play(wateringNews(w, crop.name)),
     })
   );
 };
 
 async function run() {
+  // se carga recién acá: trae su hoja de estilo (ver helpers/ignoreCss)
+  ({ WateringCelebration } = await import('../src/components/logs/WateringCelebration'));
   console.log('\n================================================================');
   console.log('   PRUEBAS: TRANSICIÓN DE AGUA AL REGISTRAR UN RIEGO');
   console.log('================================================================\n');
@@ -266,7 +271,7 @@ async function run() {
     assert(closed === 1 && !overlay() && fx.playKey === 0, 'cancelar la disparó');
   });
 
-  await check('3 y 4. con el riego anotado: una sola transición, sin texto, sin capturar toques', async () => {
+  await check('3 y 4. con el riego anotado: cae el agua una sola vez, sin capturar toques', async () => {
     saveMode = 'ok';
     await act(async () => {
       (container.querySelector('#save-watering-btn') as HTMLButtonElement).click();
@@ -282,20 +287,51 @@ async function run() {
     assert(!el.querySelector('button, a, input, img, svg'), 'la transición tiene botones, íconos o imágenes');
   });
 
-  await check('5. la confirmación es solo para lector de pantalla', async () => {
+  const sign = () => document.querySelector('[data-testid="watering-sign"]') as HTMLElement | null;
+
+  await check('5. salta el cartel "¡Riego hecho!" con los litros, la planta, los XP y la racha', async () => {
     await act(async () => sleep(120));
-    assert(region().textContent === WATERING_ANNOUNCEMENT, `anuncio: "${region().textContent}"`);
-    assert(region().getAttribute('aria-live') === 'polite' && /\bsr-only\b/.test(region().className), 'la región no es accesible u oculta');
-    const visible = Array.from(document.body.querySelectorAll('*')).filter(
-      (n) => n !== region() && n.children.length === 0 && /riego registrado|felicidades/i.test(n.textContent || '')
-    );
-    assert(visible.length === 0, 'hay un texto de confirmación a la vista');
+    const el = sign();
+    assert(el, 'no apareció el cartel');
+    const text = (el.textContent || '').replace(/\s+/g, ' ');
+    for (const part of ['¡Riego', 'hecho!', '2,5 litros', crop.name, '+10 XP', '5 días seguidos']) assert(text.includes(part), `falta "${part}" en "${text}"`);
+    assert(/\bpointer-events-none\b/.test(el.className) && !el.querySelector('button, a, input'), 'el cartel captura toques');
   });
 
-  await check('4. se desmonta sola y el formulario se cerró', async () => {
-    await act(async () => sleep(250));
-    assert(!overlay() && fx.playKey === 0, 'la transición quedó montada');
+  await check('5. el agua del cartel es un render: están sus imágenes, pesan poco y no lleva contorno negro', () => {
+    const folder = new URL('../src/components/logs/', import.meta.url);
+    const sign = fs.readFileSync(new URL('WateringSign.tsx', folder), 'utf8');
+    const images = [...sign.matchAll(/new URL\('(\.\.\/\.\.\/assets\/riego\/[\w-]+\.webp)'/g)].map((m) => fs.readFileSync(new URL(m[1], folder)));
+    assert(images.length === 5, `el cartel usa ${images.length} imágenes`);
+    const kb = images.reduce((sum, i) => sum + i.length, 0) / 1024;
+    assert(kb < 520, `las imágenes del cartel pesan ${Math.round(kb)} KB: con datos móviles llegarían tarde`);
+    const css = fs.readFileSync(new URL('riego.css', folder), 'utf8');
+    for (const part of ['agua', 'abre', 'splash', 'gota', 'onda', 'titulo']) {
+      const rules = [...css.matchAll(new RegExp(`\\.rie-${part}\\b[^{}]*\\{[^}]*\\}`, 'g'))].map((m) => m[0]).join('');
+      assert(rules, `falta el estilo de .rie-${part}`);
+      assert(!/#111|black/.test(rules), `.rie-${part} volvió a tener negro`);
+    }
+    const frames = css.match(/@keyframes rie-abre \{([\s\S]*?)\n\}/)![1].match(/background-position/g)!;
+    assert(frames.length === 12, `el estallido tiene ${frames.length} cuadros y la imagen, 12`);
+  });
+
+  await check('5. el lector de pantalla escucha lo mismo (el cartel es un dibujo)', () => {
+    assert(sign()!.getAttribute('aria-hidden') === 'true', 'el cartel se leería dos veces');
+    assert(region().textContent === `Riego registrado: 2,5 litros en ${crop.name}.`, `anuncio: "${region().textContent}"`);
+    assert(region().getAttribute('aria-live') === 'polite' && /\bsr-only\b/.test(region().className), 'la región no es accesible u oculta');
+    assert(wateringAnnouncement({ kind: 'tanque', liters: 0, crop: 'Haze' }) === 'Control del tanque registrado en Haze.', 'el control del tanque');
+    assert(wateringAnnouncement({ liters: 1, crop: '' }) === 'Riego registrado: 1 litro.', 'un litro, sin nombre');
+  });
+
+  await check('4. el formulario se cerró, y un toque en cualquier lado se lleva el cartel', async () => {
     assert(closed === 2, 'el formulario no se cerró al guardar');
+    await act(async () => sleep(WATERING_HIT_MS + 300));
+    assert(sign(), 'el cartel se fue antes de tiempo');
+    await act(async () => {
+      window.dispatchEvent(new window.Event('pointerdown'));
+      await sleep(500);
+    });
+    assert(!overlay() && !sign() && fx.playKey === 0, 'quedó algo montado');
   });
 
   await check('4. si la animación no se pudiera mostrar, igual se da por terminada', async () => {
@@ -306,8 +342,8 @@ async function run() {
       return pending.length;
     };
     try {
-      await act(async () => fx.play());
-      const safety = pending.find((p) => p.ms === WATERING_TRANSITION_MS + 2500);
+      await act(async () => fx.play({ liters: 1, crop: '' }));
+      const safety = pending.find((p) => p.ms === WATERING_SIGN_MS + 2500);
       assert(safety, 'no hay un límite de tiempo');
       await act(async () => safety.fn());
       assert(fx.playKey === 0, 'quedó "reproduciendo" para siempre');
@@ -321,15 +357,16 @@ async function run() {
   wateringService.addWatering = original.add;
   fertilizationService.getScheduleByCultivation = original.sched;
 
-  await check('5. App.tsx: el riego registrado dispara la transición y ya no muestra el cartel de éxito', () => {
+  await check('5. App.tsx: el riego registrado dispara el festejo, y los avisos de XP lo esperan', () => {
     const app = fs.readFileSync(path.join(ROOT, 'src', 'App.tsx'), 'utf8');
     assert(!/Riego registrado con éxito/.test(app), 'sigue el cartel "Riego registrado con éxito"');
     const start = app.indexOf('<WateringModal');
     const block = app.slice(start, app.indexOf('</LazyModal>', start));
-    assert(/onWateringAdded=\{\(w\) => \{[\s\S]*wateringFx\.play\(\);/.test(block), 'onWateringAdded no dispara la transición');
+    assert(/onWateringAdded=\{\(w\) => \{[\s\S]*wateringFx\.play\(wateringNews\(w, /.test(block), 'onWateringAdded no dispara el festejo');
     assert(!/showToast\(/.test(block), 'onWateringAdded sigue mostrando un cartel');
     assert(/id="watering-live-region"[^>]*aria-live="polite"[^>]*className="sr-only"/.test(app), 'falta la región para lector de pantalla');
-    assert(/<WateringTransition key=\{wateringFx\.playKey\}/.test(app), 'la transición no está montada en la app');
+    assert(/<WateringCelebration\s+key=\{wateringFx\.playKey\}/.test(app), 'el festejo no está montado en la app');
+    assert(/waiting=\{wateringFx\.isPlaying\}/.test(app), 'los avisos de XP y los festejos saldrían encima del cartel');
     // Los demás avisos de la app no se tocaron
     assert(/No se pudo guardar en tu cuenta/.test(app) && /Medición ambiental registrada/.test(app), 'se perdieron otros avisos');
   });

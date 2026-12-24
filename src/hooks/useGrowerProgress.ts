@@ -7,6 +7,7 @@ import {
   type GrowerProgress,
   type PersistedProgress,
   type ProgressInput,
+  type XpSource,
 } from '../utils/growerProgress';
 import { growerProgressService } from '../services/growerProgressService';
 
@@ -22,6 +23,7 @@ export interface Celebration {
 
 export interface XpToast {
   id: string;
+  source: XpSource;
   xp: number;
   label: string;
 }
@@ -129,7 +131,7 @@ export function useGrowerProgress(uid: string | null | undefined, data: BaseInpu
     if (diff.xpEvents.length > 0) {
       setXpToasts((prev) => [
         ...prev,
-        ...diff.xpEvents.map((e, i) => ({ id: `${Date.now()}_${e.source}_${i}`, xp: e.xp, label: e.label })),
+        ...diff.xpEvents.map((e, i) => ({ id: `${Date.now()}_${e.source}_${i}`, source: e.source, xp: e.xp, label: e.label })),
       ]);
     }
 
@@ -179,6 +181,8 @@ export function useGrowerProgress(uid: string | null | undefined, data: BaseInpu
     xpToasts,
     dismissCelebration,
     dismissXpToast,
+    /** Los diagnósticos por foto (Cultiveta IA los muestra y los tiene en cuenta). */
+    photoAnalyses,
   };
 }
 

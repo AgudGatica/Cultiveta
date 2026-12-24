@@ -2,6 +2,7 @@ import { CultivationTask } from '../types';
 import { db, auth } from '../firebase/config';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { getLocalTodayDateOnly } from '../utils/growthStageUtils';
+import { getSpeaker } from './audio';
 
 const NOTIFIED_TASKS_KEY = 'cultiveta_notified_env_alerts';
 const CLIMATE_THROTTLE_KEY = 'cultiveta_env_alert_last_by_crop';
@@ -10,50 +11,6 @@ export const CLIMATE_EVERY_MS = 60 * 60_000;
 /** Margen para una alerta que se creó justo mientras se abría la app. */
 export const OPEN_GRACE_MS = 60_000;
 /** Las alertas que llegan juntas (una por planta, del mismo control de cada hora) van en un solo aviso. */
-export /**
- * Un solo "parlante" para los sonidos de alerta. El iPhone no deja sonar nada hasta que la persona toca la
- * pantalla, y tiene un límite de parlantes abiertos: antes se creaba uno nuevo por alerta y en iPhone no sonaba.
- * Se crea y se destraba con el primer toque; después suena aunque la alerta llegue sola.
- */
-let alertAudio: AudioContext | null = null;
-function getAlertAudio(): AudioContext | null {
-  if (alertAudio) return alertAudio;
-  if (typeof window === 'undefined') return null;
-  const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!AudioCtx) return null;
-  try {
-    alertAudio = new AudioCtx();
-  } catch {
-    return null;
-  }
-  return alertAudio;
-}
-if (typeof window !== 'undefined') {
-  const unlock = () => {
-    const ctx = getAlertAudio();
-    if (!ctx) return;
-    const done = () => {
-      window.removeEventListener('pointerdown', unlock, true);
-      window.removeEventListener('keydown', unlock, true);
-    };
-    if (ctx.state !== 'suspended') return done();
-    ctx
-      .resume()
-      .then(() => {
-        // un sonido mudo de un instante: así iOS lo da por habilitado
-        const buffer = ctx.createBuffer(1, 1, 22050);
-        const src = ctx.createBufferSource();
-        src.buffer = buffer;
-        src.connect(ctx.destination);
-        src.start(0);
-        done();
-      })
-      .catch(() => undefined);
-  };
-  window.addEventListener('pointerdown', unlock, true);
-  window.addEventListener('keydown', unlock, true);
-}
-
 const BATCH_MS = 2_500;
 
 const isTestAlert = (task: Pick<CultivationTask, 'id'>) => String(task.id || '').startsWith('test');
@@ -237,7 +194,7 @@ class BrowserNotificationService {
     if (prefs.soundEnabled === false) return; // Silenciado según preferencia del usuario
 
     try {
-      const ctx = getAlertAudio();
+      const ctx = getSpeaker();
       if (!ctx) return;
       if (ctx.state === 'suspended') ctx.resume().catch(() => undefined);
       const osc = ctx.createOscillator();

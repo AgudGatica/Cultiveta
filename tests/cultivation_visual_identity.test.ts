@@ -284,6 +284,7 @@ async function runTests() {
           onOpenWateringModal: () => {},
           onOpenEnvModal: () => {},
           onOpenPhotoModal: () => {},
+          onDiagnosePhoto: () => {},
           onOpenDiaryModal: () => {},
           onHarvestFinalized: () => {},
         })
@@ -338,6 +339,7 @@ async function runTests() {
           onOpenWateringModal: () => {},
           onOpenEnvModal: () => {},
           onOpenPhotoModal: () => {},
+          onDiagnosePhoto: () => {},
           onOpenDiaryModal: () => {},
           onHarvestFinalized: () => {},
         })

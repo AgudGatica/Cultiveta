@@ -8,6 +8,9 @@ const REMINDERS_KEY_PREFIX = 'cultiveta_reminders_';
 /** Un recordatorio que nadie marcó como hecho se deja de mostrar después de estos días. */
 const REMINDER_DAYS = 7;
 
+/** Algo para hacer que la persona sumó a mano. Con fecha, aparece en «Para hoy» recién ese día. */
+export type Reminder = Pick<CultivationTask, 'id' | 'cultivationId' | 'cultivationName' | 'title' | 'description'> & { dueDate?: string };
+
 export const taskService = {
   getStorageKey(userId: string): string {
     return `${COMPLETED_TASKS_KEY_PREFIX}${userId || 'default_user'}`;
@@ -61,11 +64,11 @@ export const taskService = {
     }
   },
 
-  addReminders(userId: string, items: Array<Pick<CultivationTask, 'id' | 'cultivationId' | 'cultivationName' | 'title' | 'description'>>): void {
+  addReminders(userId: string, items: Reminder[], categoryLabel = 'Tu semana'): void {
     const saved = this.getReminders(userId);
     const fresh = items
       .filter((i) => !saved.some((t) => t.id === i.id))
-      .map((i): CultivationTask => ({ ...i, type: 'custom', dueDate: getLocalTodayDateOnly(), urgency: 'today', priority: 'high', isCompleted: false, categoryLabel: 'Tu semana' }));
+      .map((i): CultivationTask => ({ ...i, type: 'custom', dueDate: i.dueDate || getLocalTodayDateOnly(), urgency: 'today', priority: 'high', isCompleted: false, categoryLabel }));
     try {
       localStorage.setItem(REMINDERS_KEY_PREFIX + userId, JSON.stringify([...saved, ...fresh]));
       window.dispatchEvent(new CustomEvent('cultiveta_task_updated'));
@@ -101,7 +104,7 @@ export const taskService = {
     geneticsList: Genetics[] = [],
     harvests: ReadonlyArray<Pick<Harvest, 'cultivationId'>> = []
   ): CultivationTask[] {
-    return buildDailyTasks(cultivations, waterings, envRecords, this.getCompletedTaskMap(userId), [...serverTasks, ...this.getReminders(userId)], geneticsList, harvests);
+    return buildDailyTasks(cultivations, waterings, envRecords, this.getCompletedTaskMap(userId), [...serverTasks, ...this.getReminders(userId).filter((t) => t.dueDate <= getLocalTodayDateOnly())], geneticsList, harvests);
   },
 
   /**

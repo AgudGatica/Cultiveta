@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { X, Thermometer, Droplets, Volume2, VolumeX, Save, RotateCcw, Settings } from 'lucide-react';
+import { X, Thermometer, Droplets, Music, Volume2, VolumeX, Save, RotateCcw, Settings } from 'lucide-react';
 import { UserProfile, UserPreferences, UserAlertPreferences } from '../../types';
 import { authService } from '../../services/authService';
 import { browserNotificationService } from '../../services/browserNotificationService';
+import { isSoundOn, setSoundOn } from '../../services/audio';
 import { PushSettingsSection } from './PushSettingsSection';
 import { Toggle } from '../common/Toggle';
 
@@ -48,6 +49,8 @@ export const UserPreferencesModal: React.FC<UserPreferencesModalProps> = ({ isOp
   const [climateAlerts, setClimateAlerts] = useState<boolean>(true);
   const [wateringAlerts, setWateringAlerts] = useState<boolean>(true);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
+  // La música y los efectos se guardan en este celular, no en la cuenta
+  const [soundOn, setSoundOnDraft] = useState<boolean>(isSoundOn);
 
   // Estado de permisos de notificación
   const [notificationPermission, setNotificationPermission] = useState<NotificationPermission>('default');
@@ -62,6 +65,7 @@ export const UserPreferencesModal: React.FC<UserPreferencesModalProps> = ({ isOp
       setClimateAlerts(alerts?.climateAlerts ?? DEFAULT_ALERT_PREFERENCES.climateAlerts);
       setWateringAlerts(alerts?.wateringAlerts ?? DEFAULT_ALERT_PREFERENCES.wateringAlerts);
       setSoundEnabled(alerts?.soundEnabled ?? DEFAULT_ALERT_PREFERENCES.soundEnabled ?? true);
+      setSoundOnDraft(isSoundOn());
 
       if (browserNotificationService.isSupported()) {
         setNotificationPermission(browserNotificationService.getPermission());
@@ -86,10 +90,12 @@ export const UserPreferencesModal: React.FC<UserPreferencesModalProps> = ({ isOp
     setClimateAlerts(DEFAULT_ALERT_PREFERENCES.climateAlerts);
     setWateringAlerts(DEFAULT_ALERT_PREFERENCES.wateringAlerts);
     setSoundEnabled(DEFAULT_ALERT_PREFERENCES.soundEnabled ?? true);
+    setSoundOnDraft(true);
     onShowToast?.('Volvimos a los valores recomendados. Tocá Guardar para dejarlos.');
   };
 
   const handleSavePreferences = async () => {
+    setSoundOn(soundOn);
     if (!userProfile?.uid) {
       onClose();
       return;
@@ -183,6 +189,14 @@ export const UserPreferencesModal: React.FC<UserPreferencesModalProps> = ({ isOp
               onChange={setWateringAlerts}
             />
             <ToggleRow id="toggle-sound-alerts" icon={soundEnabled ? Volume2 : VolumeX} title="Sonido en las alertas" checked={soundEnabled} onChange={setSoundEnabled} />
+            <ToggleRow
+              id="toggle-sound-effects"
+              icon={Music}
+              title="Música y efectos"
+              desc="Al regar, en «Tu semana» y en los diagnósticos. Vale para este celular."
+              checked={soundOn}
+              onChange={setSoundOnDraft}
+            />
           </section>
 
           <button

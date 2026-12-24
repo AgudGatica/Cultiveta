@@ -228,15 +228,6 @@ export interface AIChatMessage {
   condensedPoints?: string[];
 }
 
-export interface AIPhotoAnalysisResult {
-  diagnosis: string;
-  severity: 'Baja' | 'Media' | 'Alta';
-  affectedOrgan: string;
-  visualFindings: string;
-  actionPlan: string[];
-  confidence: 'Baja' | 'Media' | 'Alta';
-}
-
 export interface Genetics {
   id: string;
   userId: string;
@@ -469,6 +460,8 @@ export interface Harvest {
 }
 
 export interface AIPhotoAnalysis {
+  /** El diagnóstico completo, para volver a abrir sus tarjetas (los de versiones anteriores no lo tienen). */
+  diagnosis?: import('./utils/plantDiagnosis').SavedDiagnosis;
   id: string;
   userId: string;
   cultivationId: string;

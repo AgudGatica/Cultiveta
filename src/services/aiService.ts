@@ -2,7 +2,6 @@ import {
   collection,
   doc,
   getDocs,
-  setDoc,
   query,
   where
 } from 'firebase/firestore';
@@ -11,14 +10,12 @@ import {
   AIPhotoAnalysis,
   AIConversationMessage,
   Cultivation,
-  AIPhotoAnalysisResult,
   Watering,
   EnvironmentRecord,
   DiaryEntry,
   PhotoRecord,
   CultivationIntelligenceContext,
 } from '../types';
-import { cleanFirestoreData } from '../utils/firestoreUtils';
 import type { PhotoComment } from '../utils/weeklyRecap';
 
 export interface CultivationAnalysisContext {
@@ -76,82 +73,6 @@ export const aiService = {
       .sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
   },
 
-  async saveAnalysis(data: Omit<AIPhotoAnalysis, 'id' | 'createdAt'>): Promise<AIPhotoAnalysis> {
-    const docRef = doc(collection(db, 'photoAnalyses'));
-    const now = new Date().toISOString();
-    const newAnalysis: AIPhotoAnalysis = {
-      ...data,
-      id: docRef.id,
-      createdAt: now,
-    };
-    await setDoc(docRef, cleanFirestoreData(newAnalysis));
-    return newAnalysis;
-  },
-
-  /**
-   * Analiza una fotografía con IA multimodal real.
-   * FASE 5: Ante cualquier error de red, modelo o permisos, propaga el error tipado.
-   * NUNCA inventa diagnósticos de planta sana de respaldo.
-   */
-  async analyzePlantPhoto(params: {
-    photoId?: string;
-    cultivationId?: string;
-    storagePath?: string;
-    photoUrl: string;
-    cultivationContext?: CultivationAnalysisContext;
-  }): Promise<AIPhotoAnalysisResult> {
-    const res = await this.analyzePhotoWithGemini({
-      photoId: params.photoId,
-      cultivationId: params.cultivationId,
-      storagePath: params.storagePath,
-      photoBase64OrUrl: params.photoUrl,
-      cultivationContext: params.cultivationContext
-        ? {
-            name: params.cultivationContext.name || params.cultivationContext.cropName || 'Cultivo',
-            stage: params.cultivationContext.stage || params.cultivationContext.currentStage || 'Vegetativo',
-            day: params.cultivationContext.day || params.cultivationContext.dayOfCultivation || 1,
-            genetics: params.cultivationContext.genetics || params.cultivationContext.geneticsName,
-            type: params.cultivationContext.type || 'Indoor',
-            substrate: params.cultivationContext.substrate,
-          }
-        : undefined,
-    });
-
-    // Derivar severidad botánica basada en hallazgos objetivos, no exclusivamente en la confianza
-    let derivedSeverity: 'Baja' | 'Media' | 'Alta' = 'Baja';
-    const textCorpus = `${res.observed} ${res.possibleCauses.join(' ')}`.toLowerCase();
-    if (
-      textCorpus.includes('botrytis') ||
-      textCorpus.includes('pudrición') ||
-      textCorpus.includes('plaga severa') ||
-      textCorpus.includes('muerte') ||
-      textCorpus.includes('marchitez bacteriana')
-    ) {
-      derivedSeverity = 'Alta';
-    } else if (
-      textCorpus.includes('carencia') ||
-      textCorpus.includes('exceso') ||
-      textCorpus.includes('quemadura') ||
-      textCorpus.includes('bloqueo') ||
-      textCorpus.includes('ph') ||
-      textCorpus.includes('stress')
-    ) {
-      derivedSeverity = 'Media';
-    }
-
-    return {
-      diagnosis: res.possibleCauses[0] || 'Evolución vegetal observada',
-      severity: derivedSeverity,
-      affectedOrgan: 'Follaje / Estructura',
-      visualFindings: res.observed,
-      actionPlan:
-        res.relatedCultivationData.length > 0
-          ? res.relatedCultivationData
-          : ['Continuar con el régimen actual y registrar nuevas fotografías para seguir la evolución.'],
-      confidence: res.confidence,
-    };
-  },
-
   async askAssistant(params: {
     question: string;
     cultivationContext?: CultivationAnalysisContext;
@@ -184,45 +105,6 @@ export const aiService = {
     });
 
     return res.reply;
-  },
-
-  async analyzePhotoWithGemini(params: {
-    photoId?: string;
-    cultivationId?: string;
-    storagePath?: string;
-    photoBase64OrUrl: string;
-    category?: string;
-    userComments?: string;
-    cultivationContext?: {
-      name: string;
-      stage: string;
-      day: number;
-      genetics?: string;
-      type: string;
-      substrate?: string;
-      recentWatering?: Watering;
-      recentEnv?: EnvironmentRecord;
-    };
-  }): Promise<{
-    observed: string;
-    possibleCauses: string[];
-    relatedCultivationData: string[];
-    missingInformation: string[];
-    confidence: 'Baja' | 'Media' | 'Alta';
-  }> {
-    const headers = await getAuthHeaders();
-    const response = await fetch('/api/ai/analyze-photo', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(params),
-    });
-
-    if (!response.ok) {
-      const err = await response.json().catch(() => ({ error: 'Error de comunicación con el servicio de IA' }));
-      throw new Error(err.error || `Error en análisis con Cultiveta IA (HTTP ${response.status})`);
-    }
-
-    return await response.json();
   },
 
   async chatWithCropContext(params: {

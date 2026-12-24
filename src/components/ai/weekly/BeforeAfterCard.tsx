@@ -2,7 +2,8 @@ import React, { useId, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import type { PhotoRecord } from '../../../types';
 import type { PhotoComment, PhotoPair } from '../../../utils/weeklyRecap';
-import { RecapPhoto, TornEdge, delay, fit, shortDay } from './pieces';
+import { DeckPhoto, delay, fit, TornEdge } from '../deck/pieces';
+import { shortDay } from './dates';
 
 interface BeforeAfterCardProps {
   pair: PhotoPair;
@@ -41,11 +42,11 @@ export const BeforeAfterCard: React.FC<BeforeAfterCardProps> = ({ pair, comment,
     <div className="sem-lienzo sem-comparar" data-ojo={comment?.alert || undefined}>
       <div className="sem-comparar-fotos" ref={box}>
         <figure className="sem-foto-ahora">
-          <RecapPhoto photo={after} userId={userId} alt={`${plant} el ${shortDay(after.date, after.date)}`} />
+          <DeckPhoto photo={after} userId={userId} alt={`${plant} el ${shortDay(after.date, after.date)}`} />
           <figcaption><b>Ahora</b> {caption(after)}</figcaption>
         </figure>
         <figure className="sem-foto-antes">
-          <RecapPhoto photo={before} userId={userId} alt={`${plant} el ${shortDay(before.date, after.date)}`} />
+          <DeckPhoto photo={before} userId={userId} alt={`${plant} el ${shortDay(before.date, after.date)}`} />
           <figcaption><b>Antes</b> {caption(before)}</figcaption>
         </figure>
         <h2 className="sem-comparar-nombre" style={fit(13.4, 112, Math.max(longest, plant.length / 2))}>

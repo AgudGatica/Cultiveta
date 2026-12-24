@@ -346,8 +346,13 @@ async function run() {
 
   // geneticEntries ordena por lo que falta para cortar
   await check('13. Genéticas del ambiente ordenadas por lo que falta para cortar', () => {
-    const e = geneticEntries(crops.filter((c) => c.indoorId === 'in1'));
-    assert(e.length === 2 && e[0].daysToHarvest <= e[1].daysToHarvest && e[0].card.name === 'Gelato 33', e.map((x) => `${x.card.name}:${x.daysToHarvest}`).join());
+    // fechas contadas desde hoy: con fechas fijas, un día las dos quedan listas y el orden pasa a ser por nombre
+    const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+    const e = geneticEntries([
+      crop('Lote B', { startDate: ago(20), stageStartDate: ago(20), geneticsName: 'Amnesia' }),
+      crop('Lote A', { startDate: ago(75), currentStage: 'Floración', stageStartDate: ago(45), floweringStartDate: ago(45), geneticsName: 'Gelato 33', declaredFloweringWeeks: 8 }),
+    ]);
+    assert(e.length === 2 && e[0].daysToHarvest < e[1].daysToHarvest && e[0].card.name === 'Gelato 33', e.map((x) => `${x.card.name}:${x.daysToHarvest}`).join());
   });
 
   await check('14. Jardín, pestaña Plantas: cada genética con su ambiente y abre su página', async () => {

@@ -1,9 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
 import { aiService } from '../../../services/aiService';
 import { taskService } from '../../../services/taskService';
 import type { PhotoComment, PhotoPair } from '../../../utils/weeklyRecap';
 import { recapTodos, type WeekRecap } from '../../../utils/weeklyRecapCards';
+import { Deck, type DeckCard } from '../deck/Deck';
 import { BeforeAfterCard } from './BeforeAfterCard';
 import { ClimateCard } from './ClimateCard';
 import { CoverCard } from './CoverCard';
@@ -12,7 +12,6 @@ import { NextWeekCard } from './NextWeekCard';
 import { PhotosCard } from './PhotosCard';
 import { PosterCard } from './PosterCard';
 import { WateringCard } from './WateringCard';
-import { TornEdge } from './pieces';
 import './semana.css';
 
 /** Entrando desde el aviso, cuánto se esperan los registros antes de decir que no hay nada. */
@@ -42,16 +41,13 @@ interface RecapDeckProps {
   onClose: () => void;
 }
 
-/** "Tu semana": afiches a pantalla completa, uno abajo del otro. */
+/** "Tu semana": qué tarjetas van y en qué orden. */
 export const RecapDeck: React.FC<RecapDeckProps> = ({ recap, userId, onClose }) => {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const deck = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
   const [waited, setWaited] = useState(false);
   const { comments, asking } = usePhotoComments(recap.pairs);
 
   useEffect(() => {
-    if (!dialog.current?.open) dialog.current?.showModal();
     const timer = setTimeout(() => setWaited(true), WAIT_MS);
     return () => clearTimeout(timer);
   }, []);
@@ -64,8 +60,8 @@ export const RecapDeck: React.FC<RecapDeckProps> = ({ recap, userId, onClose }) 
     setSavedReminders(taskService.getReminders(userId).map((t) => t.id));
   };
 
-  const cards: { id: string; color: string; node: React.ReactNode }[] = [
-    { id: 'portada', color: '#38254E', node: <CoverCard recap={recap} status={recap.active ? 'ready' : waited ? 'empty' : 'loading'} /> },
+  const cards: DeckCard[] = [
+    { id: 'portada', color: '#38254E', mood: 'lejos', node: <CoverCard recap={recap} status={recap.active ? 'ready' : waited ? 'empty' : 'loading'} /> },
   ];
   if (recap.active) {
     if (recap.waterings) cards.push({ id: 'riegos', color: '#FFFDF4', node: <WateringCard data={recap.waterings} words={['riego', 'riegos']} /> });
@@ -78,47 +74,10 @@ export const RecapDeck: React.FC<RecapDeckProps> = ({ recap, userId, onClose }) 
     if (recap.harvests.length) cards.push({ id: 'cosecha', color: '#6A4DF0', node: <HarvestCard harvests={recap.harvests} /> });
     if (todos.length || recap.nextHarvest) {
       const added = reminders.length > 0 && reminders.every((r) => savedReminders.includes(r.id));
-      cards.push({ id: 'proxima', color: '#111', node: <NextWeekCard todos={todos} nextHarvest={recap.nextHarvest} added={added} onAdd={addReminders} /> });
+      cards.push({ id: 'proxima', color: '#111', mood: 'calma', node: <NextWeekCard todos={todos} nextHarvest={recap.nextHarvest} added={added} onAdd={addReminders} /> });
     }
     cards.push({ id: 'cierre', color: '#6A4DF0', node: <PosterCard recap={recap} comments={comments} userId={userId} active={active === cards.length} /> });
   }
 
-  // Cada tarjeta arranca su animación cuando queda a la vista (IntersectionObserver anda en todos los navegadores).
-  const ids = cards.map((c) => c.id).join(' ');
-  useEffect(() => {
-    const el = deck.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) if (e.isIntersecting) setActive(Number((e.target as HTMLElement).dataset.n));
-      },
-      { root: el, threshold: 0.6 }
-    );
-    el.querySelectorAll('.sem-tarjeta').forEach((s) => observer.observe(s));
-    return () => observer.disconnect();
-  }, [ids]);
-
-  return (
-    <dialog ref={dialog} className="sem-dialogo" aria-label="Tu semana" onClose={onClose}>
-      <div className="sem-marco">
-        <div className="sem-mazo" ref={deck} tabIndex={0} role="region" aria-label="Tu semana, tarjeta por tarjeta">
-          {cards.map((c, i) => (
-            <section key={c.id} className="sem-tarjeta" data-n={i} data-activa={i === active || undefined} style={{ '--color': c.color } as React.CSSProperties}>
-              {i > 0 && <TornEdge seed={i * 13} color={c.color} />}
-              {/* solo la que se ve y las de al lado: las fotos son grandes y así no se cargan todas juntas */}
-              {Math.abs(i - active) < 2 && c.node}
-            </section>
-          ))}
-        </div>
-        {cards.length > 1 && (
-          <ol className="sem-avance" aria-hidden="true">
-            {cards.map((c, i) => <li key={c.id} data-aca={i === active || undefined} data-vista={i < active || undefined} />)}
-          </ol>
-        )}
-        <p className="sem-acostado">Girá el celular para ver tu semana</p>
-        <p className="sr-only" aria-live="polite">Tarjeta {active + 1} de {cards.length}</p>
-        <button type="button" className="sem-cerrar" onClick={() => dialog.current?.close()} aria-label="Cerrar tu semana"><X aria-hidden="true" /></button>
-      </div>
-    </dialog>
-  );
+  return <Deck title="Tu semana" cards={cards} active={active} onActive={setActive} onClose={onClose} />;
 };

@@ -1,13 +1,13 @@
 import React from 'react';
 import { num, type WeekRecap } from '../../../utils/weeklyRecapCards';
-import { BESIDE_CLOSE, delay, fit } from './pieces';
+import { BESIDE_CONTROLS, delay, fit } from '../deck/pieces';
 
 /** Si hubo cosecha esa semana: los gramos, bien grandes. */
 export const HarvestCard: React.FC<{ harvests: WeekRecap['harvests'] }> = ({ harvests }) => {
   const grams = harvests.reduce((a, h) => a + h.grams, 0);
   return (
     <div className="sem-lienzo sem-cosechaste">
-      <h2 className="sem-marca sem-cosechaste-titulo" style={fit(12.4, BESIDE_CLOSE, 12)}><span className="sem-pinta" style={delay(0)}>¡Cosechaste!</span></h2>
+      <h2 className="sem-marca sem-cosechaste-titulo" style={fit(12.4, BESIDE_CONTROLS, 12)}><span className="sem-pinta" style={delay(0)}>¡Cosechaste!</span></h2>
       {grams > 0 && (
         <p className="sem-cosechaste-total">
           <b className="sem-gigante sem-sello" style={fit(47, 140, num(grams, 0).length, delay(0.5))}>{num(grams, 0)}</b>

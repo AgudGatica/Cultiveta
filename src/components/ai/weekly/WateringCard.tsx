@@ -1,6 +1,6 @@
 import React from 'react';
 import { dayName, num, type WateringWeek } from '../../../utils/weeklyRecapCards';
-import { delay, fit } from './pieces';
+import { delay, fit } from '../deck/pieces';
 
 // El agua de más abajo es la que entró primero: por eso es la más oscura.
 const TONES = ['#1E93C9', '#27A5D6', '#33B7E0', '#43C8E8', '#56D6EE', '#6BE1F3', '#82EAF7'];

@@ -1,193 +1,10 @@
 /* ==========================================================================
-   "TU SEMANA" · afiches a pantalla completa que se pasan para abajo (estilo Barrio)
-   Medidas en --u: el 1 % del ancho del celular, o menos si la pantalla es bajita. Así todo se achica junto.
-   Cada parte animada lleva --d (su demora) y queda quieta hasta que la tarjeta está a la vista.
+   "TU SEMANA" · las tarjetas del resumen semanal. La ventana y lo que comparten los mazos está en deck/deck.css.
    ========================================================================== */
 @property --corte {
   syntax: '<percentage>';
   inherits: true;
   initial-value: 50%;
-}
-
-/* La ventana: <dialog> a pantalla completa (Esc y "atrás" de Android la cierran solos) */
-.sem-dialogo {
-  width: 100%;
-  max-width: none;
-  height: 100dvh;
-  max-height: none;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  overflow: hidden;
-  overscroll-behavior: contain;
-  background: #111;
-}
-.sem-dialogo::backdrop { overflow: hidden; overscroll-behavior: contain; background: #111; }
-
-.sem-marco {
-  --u: min(1cqw, 0.575cqh);
-  --sem-arriba: env(safe-area-inset-top, 0px);
-  --sem-abajo: env(safe-area-inset-bottom, 0px);
-  --marca: 'Permanent Marker', cursive;
-  --cartel: 'Archivo Black', 'Arial Black', sans-serif;
-  --texto: 'Bricolage Grotesque Variable', system-ui, sans-serif;
-  --grano: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .055 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
-  position: relative;
-  width: 100%;
-  height: 100%;
-  margin-inline: auto;
-  container-type: size;
-  overflow: clip;
-  background: #111;
-  color: #111;
-  font-family: var(--texto);
-}
-
-/* En la compu o la tablet, una columna con la forma de un celular */
-@media (min-width: 600px) { .sem-marco { width: min(100%, 60dvh); } }
-
-.sem-mazo {
-  height: 100%;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scroll-snap-type: y mandatory;
-  scrollbar-width: none;
-}
-.sem-mazo::-webkit-scrollbar { display: none; }
-
-.sem-tarjeta {
-  position: relative;
-  height: 100cqh;
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
-}
-.sem-lienzo {
-  position: absolute;
-  inset: 0;
-  isolation: isolate;
-  overflow: clip;
-  display: flex;
-  flex-direction: column;
-  padding: calc(var(--sem-arriba) + 3.6 * var(--u)) calc(4.8 * var(--u)) calc(var(--sem-abajo) + 9.6 * var(--u));
-  background: var(--grano), var(--color);
-}
-.sem-borde {
-  position: absolute;
-  z-index: 1;
-  left: 0;
-  bottom: calc(100% - 1px);
-  width: 100%;
-  height: calc(5.6 * var(--u));
-  filter: drop-shadow(0 -4px 0 rgb(0 0 0 / 0.45));
-  pointer-events: none;
-}
-.sem-borde i { position: absolute; inset: 0; background: #fff; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; }
-.sem-borde .sem-borde-frente { background: var(--grano), var(--color); }
-
-.sem-marco :is(.sem-marca, .sem-portada-titulo, .sem-comparar-nombre) {
-  margin: 0;
-  letter-spacing: 0;
-  font-family: var(--marca);
-  font-weight: 400;
-  line-height: 0.98;
-  text-transform: uppercase;
-}
-.sem-marca > span,
-.sem-portada-titulo > span { display: block; width: fit-content; }
-
-/* Etiquetas: papelitos con marco negro */
-.sem-etiqueta {
-  width: fit-content;
-  margin: 0;
-  padding: 0.35em 0.7em 0.4em;
-  border: 3px solid #111;
-  background: #E8FF3A;
-  font-size: calc(4 * var(--u));
-  font-weight: 700;
-  line-height: 1.1;
-}
-
-.sem-boton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5em;
-  min-height: 52px;
-  padding: 0 1.2em;
-  border: 3px solid #111;
-  border-radius: 6px;
-  background: #FFFDF4;
-  box-shadow: 4px 4px 0 #111;
-  color: #111;
-  font-family: var(--cartel, 'Archivo Black', sans-serif);
-  font-size: 17px;
-  cursor: pointer;
-}
-.sem-boton svg { width: 20px; height: 20px; stroke-width: 2.8; }
-.sem-boton:active,
-.sem-boton:disabled { transform: translate(3px, 3px); box-shadow: 1px 1px 0 #111; }
-.sem-boton:disabled { cursor: default; }
-.sem-boton-amarillo { background: #E8FF3A; }
-.sem-boton-rosa { background: #FF2E93; }
-
-/* Las fotos de "Tu semana" se ven como las sacaron, sin el contraste que el estilo Barrio les suma a las demás */
-.sem-dialogo .sem-marco img { filter: none; }
-.sem-sin-foto {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 100%;
-  padding: 12%;
-  background: #CFC8B6;
-  color: #111;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.25;
-  text-align: center;
-}
-
-/* ---------- Avance y cerrar ---------- */
-.sem-avance {
-  position: absolute;
-  z-index: 5;
-  right: calc(1.6 * var(--u));
-  top: 50%;
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding: 4px;
-  background: #111;
-  list-style: none;
-  transform: translateY(-50%);
-  pointer-events: none;
-}
-.sem-avance li { width: 6px; height: 6px; background: #6E6A62; }
-.sem-avance li[data-vista] { background: #FFFDF4; }
-.sem-avance li[data-aca] { height: 22px; background: #E8FF3A; }
-.sem-cerrar {
-  position: absolute;
-  z-index: 6;
-  top: calc(var(--sem-arriba) + 2.4 * var(--u));
-  right: calc(3.2 * var(--u));
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 2px solid #E8FF3A;
-  border-radius: 6px;
-  background: #111;
-  color: #E8FF3A;
-  cursor: pointer;
-}
-.sem-cerrar svg { width: 24px; height: 24px; stroke-width: 3; }
-.sem-marco :focus-visible { outline: 4px solid #FF2E93; outline-offset: 2px; }
-
-/* Con el celular acostado las tarjetas quedarían ilegibles (la app instalada no gira; en el navegador, sí) */
-.sem-acostado { display: none; }
-@media (orientation: landscape) and (max-height: 480px) {
-  .sem-marco { width: 100%; }
-  .sem-mazo, .sem-avance { visibility: hidden; }
-  .sem-acostado { position: absolute; inset: 0; display: grid; place-content: center; margin: 0; padding: 0 72px; color: #E8FF3A; font: 400 30px/1.1 var(--marca); text-align: center; text-transform: uppercase; }
 }
 
 /* ---------- Portada ---------- */
@@ -342,7 +159,6 @@
 /* ---------- Fotos ---------- */
 .sem-fotos-titulo { font-size: calc(15.6 * var(--u)); }
 .sem-mural { position: relative; flex: 1; margin: calc(4 * var(--u)) 0 0; padding: 0; list-style: none; }
-.sem-pegada { position: absolute; margin: 0; rotate: var(--r); animation: sem-pega 0.16s cubic-bezier(0.5, 0, 0.9, 0.6) var(--d) both paused; }
 .sem-pegada :is(img, .sem-sin-foto) { display: block; width: 100%; aspect-ratio: 5 / 6; object-fit: cover; border: calc(1.6 * var(--u)) solid #FFFDF4; outline: 3px solid #111; box-shadow: 7px 7px 0 #111; }
 .sem-pegada > span { position: absolute; left: calc(3 * var(--u)); top: calc(3 * var(--u)); padding: 0.15em 0.5em 0.25em; background: #111; color: #E8FF3A; font-size: calc(3.6 * var(--u)); font-weight: 700; }
 
@@ -455,15 +271,8 @@
 .sem-entrada h2, .sem-entrada p, .sem-entrada .sem-boton { position: relative; }
 
 /* ---------- Movimiento ---------- */
-.sem-sello { display: inline-block; animation: sem-sello 0.26s cubic-bezier(0.3, 0, 0.2, 1) var(--d, 0s) both paused; }
-.sem-pinta { animation: sem-pinta 0.42s cubic-bezier(0.5, 0, 0.3, 1) var(--d, 0s) both paused; }
-.sem-sube { animation: sem-sube 0.4s cubic-bezier(0.2, 0.8, 0.3, 1) var(--d, 0s) both paused; }
-.sem-tarjeta[data-activa] :is(.sem-portada-noche, .sem-sello, .sem-pinta, .sem-sube, .sem-pegada, .sem-capa-agua, .sem-ola, .sem-capa-total, .sem-capsula, .sem-comparar-fotos, .sem-pendientes svg path) { animation-play-state: running; }
+.sem-tarjeta[data-activa] :is(.sem-portada-noche, .sem-capa-agua, .sem-ola, .sem-capa-total, .sem-capsula, .sem-comparar-fotos, .sem-pendientes svg path) { animation-play-state: running; }
 
-@keyframes sem-sello { from { opacity: 0; transform: scale(1.7); } 55% { opacity: 1; transform: scale(0.94); } to { opacity: 1; transform: scale(1); } }
-@keyframes sem-pinta { from { clip-path: inset(-12% 102% -20% -6%); } to { clip-path: inset(-12% -8% -20% -6%); } }
-@keyframes sem-sube { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
-@keyframes sem-pega { from { opacity: 0; transform: translateY(-34px) scale(1.28) rotate(7deg); } 30% { opacity: 1; } to { opacity: 1; transform: none; } }
 @keyframes sem-llena { from { transform: translateY(calc(var(--h) + 18px)); } to { transform: none; } }
 @keyframes sem-llena-total { from { opacity: 0; transform: translateY(var(--h)); } 12% { opacity: 1; } to { opacity: 1; transform: none; } }
 @keyframes sem-prende { 0% { opacity: 0.78; } 18% { opacity: 0.1; } 34% { opacity: 0.6; } 60%, 100% { opacity: 0; } }
@@ -471,15 +280,12 @@
 @keyframes sem-ola { to { transform: translateX(-50%); } }
 @keyframes sem-baja { 0%, 100% { transform: translateY(-2px); } 50% { transform: translateY(4px); } }
 @keyframes sem-crece { from { clip-path: inset(100% 0 0 0 round 99px); } to { clip-path: inset(0 0 0 0 round 99px); } }
-@keyframes sem-traza { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes sem-comparo {
   0%, 8% { --corte: 100%; animation-timing-function: cubic-bezier(0.6, 0, 0.25, 1); }
   52%, 62% { --corte: 3%; animation-timing-function: cubic-bezier(0.5, 0, 0.3, 1); }
   100% { --corte: 50%; }
 }
 
-/* Con menos movimiento: todo en su lugar final, sin animar */
 @media (prefers-reduced-motion: reduce) {
-  .sem-marco *, .sem-marco *::before { animation: none !important; }
   .sem-capa-total:not([data-ultima]) { display: none; }
 }

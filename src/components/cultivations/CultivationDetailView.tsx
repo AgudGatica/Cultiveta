@@ -27,7 +27,6 @@ import {
   EnvironmentRecord,
   PhotoRecord,
   DiaryEntry,
-  AIPhotoAnalysisResult,
   Harvest,
   WateringProductItem,
   Genetics,
@@ -52,7 +51,6 @@ import { WateringChart } from '../charts/WateringChart';
 import { MeasurementsTableView } from '../logs/MeasurementsTableView';
 import { PhotoGalleryView } from '../gallery/PhotoGalleryView';
 import { FinalizeHarvestModal } from './FinalizeHarvestModal';
-import { PhotoDiagnosisModal } from '../ai/PhotoDiagnosisModal';
 import { GoogleCalendarModal } from '../calendar/GoogleCalendarModal';
 import { FertilizationSectionView } from './FertilizationSectionView';
 import { FloweringProgressSection } from '../dashboard/FloweringProgressSection';
@@ -99,6 +97,8 @@ interface CultivationDetailViewProps {
   onOpenWateringModal: () => void;
   onOpenEnvModal: () => void;
   onOpenPhotoModal: () => void;
+  /** Mirar con Cultiveta IA qué le pasa, a partir de una foto de la galería. */
+  onDiagnosePhoto: (photo: PhotoRecord) => void;
   onOpenDiaryModal: () => void;
   onHarvestFinalized: (harvest: Harvest) => void;
   onDeletePhoto?: (photoId: string) => void;
@@ -131,6 +131,7 @@ export const CultivationDetailView: React.FC<CultivationDetailViewProps> = ({
   onOpenWateringModal,
   onOpenEnvModal,
   onOpenPhotoModal,
+  onDiagnosePhoto,
   onOpenDiaryModal,
   onHarvestFinalized,
   onDeletePhoto,
@@ -165,7 +166,6 @@ export const CultivationDetailView: React.FC<CultivationDetailViewProps> = ({
   const [isStageConfigModalOpen, setIsStageConfigModalOpen] = useState(false);
   const [isTransitionModalOpen, setIsTransitionModalOpen] = useState(false);
   const [stageForTransition, setStageForTransition] = useState<CultivationGrowthStage | null>(null);
-  const [photoToDiagnose, setPhotoToDiagnose] = useState<PhotoRecord | null>(null);
   const [showAdvancedDetails, setShowAdvancedDetails] = useState(false);
 
   const stages = getStagesForCultivation(cultivation);
@@ -940,7 +940,7 @@ export const CultivationDetailView: React.FC<CultivationDetailViewProps> = ({
           cultivation={cultivation}
           photos={cropPhotos}
           onUploadClick={onOpenPhotoModal}
-          onAnalyzePhoto={(p) => setPhotoToDiagnose(p)}
+          onAnalyzePhoto={onDiagnosePhoto}
           onDeletePhoto={onDeletePhoto}
         />
       )}
@@ -1222,17 +1222,6 @@ export const CultivationDetailView: React.FC<CultivationDetailViewProps> = ({
               onHarvestFinalized(updated);
             }
           }}
-        />
-      )}
-
-      {/* AI Photo Diagnosis Modal */}
-      {photoToDiagnose && (
-        <PhotoDiagnosisModal
-          isOpen={!!photoToDiagnose}
-          onClose={() => setPhotoToDiagnose(null)}
-          userId={userId}
-          cultivation={cultivation}
-          photo={photoToDiagnose}
         />
       )}
 

@@ -28,6 +28,7 @@ import webpush from 'web-push';
 import { FirestorePushStore, MemoryPushStore, PushError, PushService, vapidKeysFromSecret, type ClimateAlertInput, type DayData, type PushSender } from './src/server/push/pushService';
 import { FirestoreRecapStore, MemoryRecapStore, WeeklyRecapService, pairPrompt, parseComment } from './src/server/recap/weeklyRecapService';
 import { MAX_PAIRS, type WeekRange, type WeekRecords } from './src/utils/weeklyRecap';
+import { MAX_PHOTOS, diagnosisParts, parseDiagnosis, referenceSheets, type DiagnosisRequest } from './src/server/diagnosis/diagnosisService';
 import { addDays } from './src/utils/growthStageUtils';
 import { isCropFinished } from './src/utils/cropCardInfo';
 import { checkStorageAccess } from './src/server/storageCheck';
@@ -471,6 +472,7 @@ async function resolveImagePart(
 }
 
 // 2. Photo Analysis (Gemini Multimodal) - Protegido por verifyFirebaseAuth
+// Lo reemplazó /api/ai/diagnose. Queda para las pantallas abiertas con una versión anterior de la app.
 app.post('/api/ai/analyze-photo', async (req, res) => {
   try {
     const { photoId, cultivationId, storagePath, photoBase64OrUrl, category, userComments, cultivationContext } = req.body;
@@ -591,6 +593,37 @@ Responde estrictamente en formato JSON válido con las siguientes claves:
     res.json(validatedResult);
   } catch (error: any) {
     return sendServerError(res, 500, 'Error procesando el análisis con Cultiveta IA.', error, 'ai/analyze-photo');
+  }
+});
+
+// El diagnóstico: hasta 3 fotos de la planta, lo que dicen los registros y las láminas de referencia (src/server/diagnosis)
+app.post('/api/ai/diagnose', async (req, res) => {
+  const userId = req.userId!;
+  const body = req.body || {};
+  const wanted: any[] = Array.isArray(body.photos) ? body.photos.slice(0, MAX_PHOTOS) : [];
+  try {
+    let photos: DiagnosisRequest['photos'];
+    try {
+      const images = await Promise.all(wanted.map((p) => resolveImagePart(userId, { storagePath: p?.storagePath, photoBase64OrUrl: p?.photoBase64OrUrl })));
+      photos = images.flatMap((image, i) => (image ? [{ view: wanted[i].view, image }] : []));
+    } catch (imageErr: any) {
+      return res.status(400).json({ error: imageErr?.message || 'No se pudo leer la foto.' });
+    }
+    if (!photos.length) return res.status(400).json({ error: 'No se pudo abrir la foto. Probá elegirla de nuevo.' });
+
+    const request: DiagnosisRequest = { photos, records: String(body.records || ''), told: String(body.told || ''), question: String(body.question || '').trim() };
+    const response = await getAIClient().models.generateContent({
+      model: 'gemini-3.8-flash',
+      contents: [{ role: 'user', parts: diagnosisParts(request, referenceSheets()) }],
+      config: { responseMimeType: 'application/json', temperature: 0.2, abortSignal: AbortSignal.timeout(75_000) },
+    });
+    try {
+      res.json(parseDiagnosis(response.text || '', photos.length));
+    } catch (parseErr) {
+      return sendServerError(res, 502, 'No me quedó claro qué se ve en la foto. Probá de nuevo o con otra más cerca.', parseErr, 'ai/diagnose');
+    }
+  } catch (error) {
+    return sendServerError(res, 500, 'No se pudo analizar la foto. Probá de nuevo en un rato.', error, 'ai/diagnose');
   }
 });
 

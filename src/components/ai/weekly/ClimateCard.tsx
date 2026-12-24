@@ -1,6 +1,6 @@
 import React from 'react';
 import { dayName, num, type ClimateWeek } from '../../../utils/weeklyRecapCards';
-import { BESIDE_CLOSE, delay, fit } from './pieces';
+import { BESIDE_CONTROLS, delay, fit } from '../deck/pieces';
 
 /** Si el día tiene una sola medición (o muy parejas), la cápsula igual se tiene que ver. */
 const MIN_CAPSULE = 0.07;
@@ -20,7 +20,7 @@ export const ClimateCard: React.FC<{ climate: ClimateWeek }> = ({ climate }) => 
 
   return (
     <div className="sem-lienzo sem-clima">
-      <h2 className="sem-marca sem-clima-titulo" style={fit(13, BESIDE_CLOSE, title.length)}>
+      <h2 className="sem-marca sem-clima-titulo" style={fit(13, BESIDE_CONTROLS, title.length)}>
         <span className="sem-pinta" style={delay(0)}>{title}</span>{' '}
         {worst && <span className="sem-pinta" style={delay(0.25)}>hizo {worst.hot ? 'calor' : 'frío'}</span>}
       </h2>

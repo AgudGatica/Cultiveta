@@ -13,3 +13,6 @@ catalogo-geneticas/
 # Renders de trabajo de la transición de agua (se regeneran con arte/transicion-riego/agua_transicion.py)
 arte/transicion-riego/render/
 *.blend1
+
+# Originales de las fotos de referencia del diagnóstico (70 MB; se bajan con arte/diagnostico/bajar.mjs)
+arte/diagnostico/originales/

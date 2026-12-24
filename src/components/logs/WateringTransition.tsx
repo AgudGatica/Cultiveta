@@ -3,7 +3,7 @@ import { WATERING_TRANSITION_MS } from '../../hooks/useWateringTransition';
 
 /**
  * Transición de agua al registrar un riego: llueve, baja una ola que cubre la pantalla y se va por abajo.
- * Dura 2 segundos, no tiene textos y no frena nada: la app sigue andando detrás.
+ * Dura 2 segundos y no frena nada: la app sigue andando detrás. El cartel y el sonido están en WateringCelebration.
  *
  * Los dibujos salen de Blender (arte/transicion-riego/agua_transicion.py). Hay dos formas de mostrarlos:
  *  - Video WebM con transparencia, donde el navegador la muestra bien (se comprueba una vez, no se supone).
@@ -208,7 +208,7 @@ export function drawWaterFrame(ctx: CanvasRenderingContext2D, bake: WaterBake, f
   return drawn;
 }
 
-const VideoWater: React.FC<{ src: string; onDone: () => void; onFail: () => void }> = ({ src, onDone, onFail }) => {
+const VideoWater: React.FC<{ src: string; onStart: () => void; onDone: () => void; onFail: () => void }> = ({ src, onStart, onDone, onFail }) => {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const video = ref.current;
@@ -216,6 +216,7 @@ const VideoWater: React.FC<{ src: string; onDone: () => void; onFail: () => void
     let started = false;
     const onPlaying = () => {
       started = true;
+      onStart();
     };
     // Si en medio segundo no arrancó (el celular lo frenó), pasa al respaldo en vez de quedarse sin nada
     const watchdog = window.setTimeout(() => {
@@ -234,11 +235,11 @@ const VideoWater: React.FC<{ src: string; onDone: () => void; onFail: () => void
       video.removeEventListener('error', onFail);
       video.pause();
     };
-  }, [onDone, onFail]);
+  }, [onStart, onDone, onFail]);
   return <video ref={ref} src={src} muted playsInline preload="auto" disablePictureInPicture className="absolute inset-0 w-full h-full object-cover" />;
 };
 
-const VectorWater: React.FC<{ bake: WaterBake; onDone: () => void }> = ({ bake, onDone }) => {
+const VectorWater: React.FC<{ bake: WaterBake; onStart: () => void; onDone: () => void }> = ({ bake, onStart, onDone }) => {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current;
@@ -270,16 +271,18 @@ const VectorWater: React.FC<{ bake: WaterBake; onDone: () => void }> = ({ bake, 
       raf = window.requestAnimationFrame(tick);
     };
     raf = window.requestAnimationFrame(tick);
+    onStart();
     return () => window.cancelAnimationFrame(raf);
-  }, [bake, onDone]);
+  }, [bake, onStart, onDone]);
   return <canvas ref={ref} className="absolute inset-0 w-full h-full" />;
 };
 
 /** Con "menos movimiento": nada se desplaza, solo un velo del color del agua que aparece y se va. */
-const ReducedWater: React.FC<{ onDone: () => void }> = ({ onDone }) => {
+const ReducedWater: React.FC<{ onStart: () => void; onDone: () => void }> = ({ onStart, onDone }) => {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
+    onStart();
     if (!el || typeof el.animate !== 'function') {
       const t = window.setTimeout(onDone, 50);
       return () => window.clearTimeout(t);
@@ -287,7 +290,7 @@ const ReducedWater: React.FC<{ onDone: () => void }> = ({ onDone }) => {
     const fade = el.animate([{ opacity: 0 }, { opacity: 0.4 }, { opacity: 0 }], { duration: 650, easing: 'ease-in-out' });
     fade.onfinish = onDone;
     return () => fade.cancel();
-  }, [onDone]);
+  }, [onStart, onDone]);
   return <div ref={ref} className="absolute inset-0" style={{ backgroundColor: '#39C9E7', opacity: 0 }} />;
 };
 
@@ -302,7 +305,11 @@ function initialPhase(fmt: WaterFormat, forced?: WaterMode): Phase {
   return { kind: 'wait' };
 }
 
+const nothing = () => undefined;
+
 interface WateringTransitionProps {
+  /** Cuando el agua empieza a caer de verdad (no hay que cambiarla entre un dibujo y otro). */
+  onStart?: () => void;
   /** Se llama una sola vez, cuando terminó (o si no se pudo mostrar): ahí se desmonta. */
   onDone: () => void;
   /** Solo para pruebas: obliga una forma de mostrarla. */
@@ -311,7 +318,7 @@ interface WateringTransitionProps {
   format?: WaterFormat;
 }
 
-export const WateringTransition: React.FC<WateringTransitionProps> = ({ onDone, mode, format }) => {
+export const WateringTransition: React.FC<WateringTransitionProps> = ({ onStart = nothing, onDone, mode, format }) => {
   const [fmt] = useState<WaterFormat>(() => format ?? pickWaterFormat());
   const [phase, setPhase] = useState<Phase>(() => initialPhase(fmt, mode));
   const doneRef = useRef(false);
@@ -381,12 +388,12 @@ export const WateringTransition: React.FC<WateringTransitionProps> = ({ onDone, 
       data-mode={phase.kind}
       data-format={fmt}
       aria-hidden="true"
-      // z-[65]: por encima de la app y de los formularios, por debajo de los avisos de XP y festejos (z-[70])
+      // z-[65]: por encima de la app y de los formularios, por debajo del cartel (z-[66]) y de los festejos (z-[70])
       className="fixed inset-0 z-[65] pointer-events-none overflow-hidden select-none"
     >
-      {phase.kind === 'video' && <VideoWater src={phase.src} onDone={finish} onFail={videoFailed} />}
-      {phase.kind === 'vector' && <VectorWater bake={phase.bake} onDone={finish} />}
-      {phase.kind === 'reduced' && <ReducedWater onDone={finish} />}
+      {phase.kind === 'video' && <VideoWater src={phase.src} onStart={onStart} onDone={finish} onFail={videoFailed} />}
+      {phase.kind === 'vector' && <VectorWater bake={phase.bake} onStart={onStart} onDone={finish} />}
+      {phase.kind === 'reduced' && <ReducedWater onStart={onStart} onDone={finish} />}
     </div>
   );
 };

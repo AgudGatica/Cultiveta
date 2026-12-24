@@ -1,6 +1,9 @@
 import React from 'react';
+import { Volume2 } from 'lucide-react';
 import type { WeekRecap } from '../../../utils/weeklyRecapCards';
-import { RecapPhoto, weekText } from './pieces';
+import { DeckPhoto } from '../deck/pieces';
+import { weekText } from './dates';
+import '../deck/deck.css';
 import './semana.css';
 
 /** La tarjeta de Cultiveta IA que abre "Tu semana". */
@@ -23,11 +26,11 @@ export const RecapEntry: React.FC<{ recap: WeekRecap; userId?: string; onOpen: (
   return (
     <section className="sem-entrada" data-fotos={recap.photos.length > 0 || undefined} aria-labelledby="sem-entrada-titulo">
       <div className="sem-entrada-fotos" aria-hidden="true">
-        {recap.photos.slice(-3).map((p) => <div key={p.id}><RecapPhoto photo={p} userId={userId} alt="" /></div>)}
+        {recap.photos.slice(-3).map((p) => <div key={p.id}><DeckPhoto photo={p} userId={userId} alt="" /></div>)}
       </div>
       <h2 id="sem-entrada-titulo">Tu semana está lista</h2>
       <p>{weekText(recap.week)}: {list}.</p>
-      <button type="button" className="sem-boton sem-boton-amarillo" onClick={onOpen}>Ver mi semana</button>
+      <button type="button" className="sem-boton sem-boton-amarillo" onClick={onOpen}><Volume2 aria-hidden="true" />Ver mi semana</button>
     </section>
   );
 };

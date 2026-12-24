@@ -11,6 +11,8 @@ interface CelebrationLayerProps {
   xpToasts: XpToast[];
   onDismissXpToast: (id: string) => void;
   onOpenAchievements?: () => void;
+  /** Hay otra cosa en pantalla (el cartel del riego): los festejos y los avisos esperan. */
+  waiting?: boolean;
 }
 
 const CONFETTI_COLORS = ['var(--color-primary)', 'var(--color-accent)', 'var(--color-ocean-40)', 'var(--color-ocean-60)', 'var(--color-ok)', 'var(--color-coral)'];
@@ -44,10 +46,11 @@ export const CelebrationLayer: React.FC<CelebrationLayerProps> = ({
   xpToasts,
   onDismissXpToast,
   onOpenAchievements,
+  waiting = false,
 }) => {
-  const current = celebrations[0];
+  const current = waiting ? undefined : celebrations[0];
   // Mientras hay un festejo abierto, los avisos de XP esperan (no se superponen).
-  const visibleToasts = current ? [] : xpToasts.slice(0, 3);
+  const visibleToasts = current || waiting ? [] : xpToasts.slice(0, 3);
 
   const confetti = useMemo(
     () =>

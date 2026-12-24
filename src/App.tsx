@@ -41,7 +41,7 @@ import { calculateIrrigationForecast } from './services/irrigationForecastServic
 import { browserNotificationService } from './services/browserNotificationService';
 import { UserProfile } from './types';
 import { useGrowerProgress } from './hooks/useGrowerProgress';
-import { useWateringTransition } from './hooks/useWateringTransition';
+import { useWateringTransition, wateringNews } from './hooks/useWateringTransition';
 import { Sprout } from 'lucide-react';
 
 // Pantallas y modales pesados con carga diferida: se descargan recién cuando se abren.
@@ -77,9 +77,8 @@ import { indoorService } from './services/indoorService';
 import { autoAmbientId, cropsWithoutAmbient, withIndoorLighting } from './utils/indoors';
 import { normalizeCultivationStages } from './utils/growthStageUtils';
 import { CLOUD_WRITE_FAILED_EVENT } from './services/cloudWrite';
-const PhotoDiagnosisModal = React.lazy(() =>
-  import('./components/ai/PhotoDiagnosisModal').then((m) => ({ default: m.PhotoDiagnosisModal }))
-);
+import { useDiagnosis } from './hooks/useDiagnosis';
+const DiagnosisFlow = lazyNamed(() => import('./components/ai/diagnosis/DiagnosisFlow'), 'DiagnosisFlow');
 const ProfileView = React.lazy(() => import('./components/profile/ProfileView'));
 const AchievementsView = React.lazy(() => import('./components/profile/AchievementsView'));
 const GoogleCalendarModal = React.lazy(() =>
@@ -90,7 +89,7 @@ const GoogleCalendarModal = React.lazy(() =>
 // se usan. Los de uso diario también se bajan solos un rato después de entrar (ver DAILY_MODALS).
 const QuickActionModal = lazyNamed(() => import('./components/common/QuickActionModal'), 'QuickActionModal');
 const WateringModal = lazyNamed(() => import('./components/logs/WateringModal'), 'WateringModal');
-const WateringTransition = lazyNamed(() => import('./components/logs/WateringTransition'), 'WateringTransition');
+const WateringCelebration = lazyNamed(() => import('./components/logs/WateringCelebration'), 'WateringCelebration');
 const EnvironmentModal = lazyNamed(() => import('./components/logs/EnvironmentModal'), 'EnvironmentModal');
 const PhotoUploadModal = lazyNamed(() => import('./components/logs/PhotoUploadModal'), 'PhotoUploadModal');
 const DiaryNoteModal = lazyNamed(() => import('./components/logs/DiaryNoteModal'), 'DiaryNoteModal');
@@ -107,7 +106,7 @@ const loadDemoData = () => import('./services/demoDataService').then((m) => m.de
 const DAILY_MODALS = [
   QuickActionModal,
   WateringModal,
-  WateringTransition,
+  WateringCelebration,
   EnvironmentModal,
   PhotoUploadModal,
   DiaryNoteModal,
@@ -318,10 +317,7 @@ export default function App() {
   const [isDiaryModalOpen, setIsDiaryModalOpen] = useState(false);
   const [isCalendarModalOpen, setIsCalendarModalOpen] = useState(false);
   const [calendarModalCultivation, setCalendarModalCultivation] = useState<Cultivation | null>(null);
-  const [photoForInstantDiagnosis, setPhotoForInstantDiagnosis] = useState<{
-    photo: PhotoRecord;
-    cultivation: Cultivation;
-  } | null>(null);
+  const diagnosis = useDiagnosis();
   const [isNotificationCenterOpen, setIsNotificationCenterOpen] = useState(false);
   const [isPreferencesModalOpen, setIsPreferencesModalOpen] = useState(false);
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
@@ -332,7 +328,7 @@ export default function App() {
 
   // Notification / Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  // Al registrar un riego no hay cartel: se ve la transición de agua (y un lector de pantalla lo anuncia)
+  // Al registrar un riego cae el agua y salta el cartel "¡Riego hecho!" (y un lector de pantalla lo anuncia)
   const wateringFx = useWateringTransition();
 
   // Loading and Sync states linked to actual Firestore/cache results
@@ -370,11 +366,14 @@ export default function App() {
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [currentUser?.uid]);
 
-  // Mientras se llena el formulario de riego se deja lista la transición de agua, para que arranque al instante
+  // Los XP del riego van en su cartel, no en un aviso aparte
+  const wateringXp = wateringFx.isPlaying ? growerProgress.xpToasts.find((t) => t.source === 'watering') : undefined;
+
+  // Mientras se llena el formulario de riego se dejan listos el agua, el cartel y los sonidos, para que arranquen al instante
   useEffect(() => {
     if (!isWateringModalOpen) return;
-    WateringTransition.preload()
-      .then((m) => m.preloadWateringTransition())
+    WateringCelebration.preload()
+      .then((m) => m.preloadWateringCelebration())
       .catch(() => undefined);
   }, [isWateringModalOpen]);
 
@@ -872,14 +871,23 @@ export default function App() {
         </div>
       )}
 
-      {/* Riego registrado: se confirma con la transición de agua, sin texto a la vista. Esto lo lee el lector de pantalla. */}
+      {/* Riego registrado: cae el agua y salta el cartel. Esto lo lee el lector de pantalla. */}
       <p id="watering-live-region" role="status" aria-live="polite" className="sr-only">
         {wateringFx.announcement}
       </p>
-      {wateringFx.playKey > 0 && (
+      {wateringFx.playKey > 0 && wateringFx.news && (
         <LazyBoundary fallback={null}>
           <React.Suspense fallback={null}>
-            <WateringTransition key={wateringFx.playKey} onDone={() => wateringFx.finish(wateringFx.playKey)} />
+            <WateringCelebration
+              key={wateringFx.playKey}
+              watering={wateringFx.news}
+              xp={wateringXp?.xp}
+              streak={growerProgress.progress.stats.streak}
+              onDone={() => {
+                if (wateringXp) growerProgress.dismissXpToast(wateringXp.id);
+                wateringFx.finish(wateringFx.playKey);
+              }}
+            />
           </React.Suspense>
         </LazyBoundary>
       )}
@@ -1151,6 +1159,7 @@ export default function App() {
                 }}
                 onOpenEnvModal={() => setIsEnvModalOpen(true)}
                 onOpenPhotoModal={() => setIsPhotoModalOpen(true)}
+                onDiagnosePhoto={(photo) => diagnosis.open({ photo, cropId: selectedCultivation.id })}
                 onOpenDiaryModal={() => setIsDiaryModalOpen(true)}
                 onOpenDevices={openDevices}
                 onOpenIndoor={openIndoor}
@@ -1254,6 +1263,9 @@ export default function App() {
               onOpenRecap={() => navigate(RECAP_PATH, { state: { fromApp: true } })}
               // Desde el aviso no hay pantalla anterior: queda en Cultiveta IA
               onCloseRecap={() => (location.state?.fromApp ? navigate(-1) : navigate('/ia', { replace: true }))}
+              diagnoses={growerProgress.photoAnalyses}
+              onDiagnose={diagnosis.open}
+              topic={diagnosis.topic}
             />
           )}
 
@@ -1298,6 +1310,7 @@ export default function App() {
               xpToasts={growerProgress.xpToasts}
               onDismissXpToast={growerProgress.dismissXpToast}
               onOpenAchievements={() => setCurrentView('achievements')}
+              waiting={wateringFx.isPlaying}
             />
           </React.Suspense>
         </LazyBoundary>
@@ -1423,8 +1436,8 @@ export default function App() {
             onWateringAdded={(w) => {
               setWaterings((prev) => [w, ...prev.filter((x) => x.id !== w.id)]);
               notifiedOverdueRef.current.delete(w.cultivationId);
-              // El riego ya quedó anotado en el celular (la subida a la nube sigue aparte): transición de agua, sin cartel
-              wateringFx.play();
+              // El riego ya quedó anotado en el celular (la subida a la nube sigue aparte): agua, cartel y sonido
+              wateringFx.play(wateringNews(w, cultivations.find((c) => c.id === w.cultivationId)?.name));
               setWateringModalInitialRecipe(null);
             }}
           />
@@ -1467,7 +1480,7 @@ export default function App() {
               if (triggerAI) {
                 const targetCrop = cultivations.find((c) => c.id === photo.cultivationId);
                 if (targetCrop) {
-                  setPhotoForInstantDiagnosis({ photo, cultivation: targetCrop });
+                  diagnosis.open({ photo, cropId: targetCrop.id });
                 }
               }
             }}
@@ -1491,15 +1504,19 @@ export default function App() {
         </LazyModal>
       )}
 
-      {/* Instant AI Diagnosis Modal from Photo Upload */}
-      {photoForInstantDiagnosis && (
-        <LazyModal onClose={() => setPhotoForInstantDiagnosis(null)}>
-          <PhotoDiagnosisModal
-            isOpen={!!photoForInstantDiagnosis}
-            onClose={() => setPhotoForInstantDiagnosis(null)}
+      {/* Qué le pasa a la planta: fotos, preguntas y el diagnóstico en tarjetas */}
+      {diagnosis.start && (
+        <LazyModal onClose={diagnosis.close}>
+          <DiagnosisFlow
+            start={diagnosis.start}
             userId={currentUser.uid}
-            cultivation={photoForInstantDiagnosis.cultivation}
-            photo={photoForInstantDiagnosis.photo}
+            cultivations={cultivations.filter((c) => !c.isFinished || c.id === (diagnosis.start!.cropId ?? diagnosis.start!.saved?.cultivationId))}
+            waterings={waterings}
+            envRecords={envRecords}
+            geneticsList={geneticsList}
+            history={growerProgress.photoAnalyses}
+            onClose={diagnosis.close}
+            onAsk={diagnosis.ask}
           />
         </LazyModal>
       )}

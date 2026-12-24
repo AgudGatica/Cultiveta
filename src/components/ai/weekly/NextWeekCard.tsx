@@ -1,7 +1,7 @@
 import React from 'react';
 import { Check } from 'lucide-react';
 import type { RecapTodo, WeekRecap } from '../../../utils/weeklyRecapCards';
-import { delay } from './pieces';
+import { delay } from '../deck/pieces';
 
 interface NextWeekCardProps {
   todos: RecapTodo[];

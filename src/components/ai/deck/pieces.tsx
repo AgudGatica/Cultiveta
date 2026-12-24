@@ -1,20 +1,6 @@
 import React from 'react';
 import type { PhotoRecord } from '../../../types';
 import { usePhotoPreview } from '../../../hooks/usePhotoPreview';
-import type { WeekRange } from '../../../utils/weeklyRecap';
-import { dayName } from '../../../utils/weeklyRecapCards';
-
-const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-const day = (date: string) => Number(date.slice(8, 10));
-const month = (date: string) => MONTHS[Number(date.slice(5, 7)) - 1];
-
-/** "13 al 19 de diciembre" (o "27 de diciembre al 2 de enero"). */
-export const weekText = ({ from, to }: WeekRange): string =>
-  month(from) === month(to) ? `${day(from)} al ${day(to)} de ${month(to)}` : `${day(from)} de ${month(from)} al ${day(to)} de ${month(to)}`;
-
-/** "vie 18", o "vie 20 nov" si es de otro mes. */
-export const shortDay = (date: string, near: string): string =>
-  `${dayName(date).slice(0, 3)} ${day(date)}${date.slice(0, 7) === near.slice(0, 7) ? '' : ` ${month(date).slice(0, 3)}`}`;
 
 function random(seed: number) {
   let s = seed >>> 0;
@@ -56,16 +42,19 @@ export const TornEdge: React.FC<{ seed: number; color: string; className?: strin
   );
 };
 
-/** Demora de cada parte de la tarjeta, en segundos desde que queda a la vista. */
-export const delay = (s: number, extra?: React.CSSProperties) => ({ '--d': `${s}s`, ...extra }) as React.CSSProperties;
+/**
+ * Demora de cada parte de la tarjeta, en segundos desde que queda a la vista. Nunca es cero: una animación en pausa
+ * y sin demora ya cuenta como empezada, y su sonido saldría antes de llegar a la tarjeta.
+ */
+export const delay = (s: number, extra?: React.CSSProperties) => ({ '--d': `${Math.max(0.02, s)}s`, ...extra }) as React.CSSProperties;
 
 /** Tamaño de letra para que un texto entre en un renglón: hasta `max`, o menos si tiene muchas letras. */
 export const fit = (max: number, room: number, letters: number, extra?: React.CSSProperties) => ({ '--n': Math.min(max, room / letters), ...extra }) as React.CSSProperties;
-/** Un renglón al lado de la X de cerrar, con las letras de marcador. */
-export const BESIDE_CLOSE = 114;
+/** Un renglón al lado de los botones de arriba, con las letras de marcador. */
+export const BESIDE_CONTROLS = 104;
 
 /** Una foto de la persona (también las que todavía están en este celular, sin subir). */
-export const RecapPhoto: React.FC<{ photo: PhotoRecord; userId?: string; alt: string }> = ({ photo, userId, alt }) => {
+export const DeckPhoto: React.FC<{ photo: PhotoRecord; userId?: string; alt: string }> = ({ photo, userId, alt }) => {
   const { imageUrl, hasError, handleImageError } = usePhotoPreview(photo, userId);
   if (imageUrl) return <img src={imageUrl} alt={alt} onError={handleImageError} decoding="async" />;
   return <span className="sem-sin-foto" role="img" aria-label={alt}>{hasError && 'No se pudo cargar esta foto'}</span>;

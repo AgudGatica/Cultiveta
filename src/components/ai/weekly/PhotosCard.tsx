@@ -1,6 +1,6 @@
 import React from 'react';
 import { dayName, type WeekRecap } from '../../../utils/weeklyRecapCards';
-import { RecapPhoto, delay } from './pieces';
+import { DeckPhoto, delay } from '../deck/pieces';
 
 // Dónde va cada foto en la pared: izquierda y ancho en % del ancho, arriba en % del alto del mural.
 const WALL = [
@@ -30,7 +30,7 @@ export const PhotosCard: React.FC<{ recap: WeekRecap; userId?: string }> = ({ re
       <ul className="sem-mural">
         {recap.photos.slice(-spots.length).map((p, i) => (
           <li key={p.id} className="sem-pegada" style={delay((i + 1) / 3, { left: `${spots[i].x}%`, top: `${spots[i].y}%`, width: `${spots[i].w}%`, '--r': `${spots[i].r}deg` } as React.CSSProperties)}>
-            <RecapPhoto photo={p} userId={userId} alt={`${recap.cropNames[p.cultivationId] || 'Tu planta'}, ${dayName(p.date)}`} />
+            <DeckPhoto photo={p} userId={userId} alt={`${recap.cropNames[p.cultivationId] || 'Tu planta'}, ${dayName(p.date)}`} />
             <span className="sem-pegada-dia" aria-hidden="true">{dayName(p.date).slice(0, 3)}</span>
           </li>
         ))}

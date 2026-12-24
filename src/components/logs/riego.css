@@ -1,0 +1,159 @@
+/* ==========================================================================
+   "¡RIEGO HECHO!" · el cartel que salta cuando el agua pega (estilo Barrio)
+   Medidas en --r: el 1 % del ancho del cartel. Todos los tiempos cuentan desde --pega (cuando el agua pega)
+   y son los del sonido "festejo" (arte/sonidos/efectos.mjs): si se cambia uno, se cambia el otro.
+   ========================================================================== */
+.rie-lugar {
+  --r: min(0.94vw, 0.62vh, 5.4px);
+  --marca: 'Permanent Marker', cursive;
+  --cartel: 'Archivo Black', 'Arial Black', sans-serif;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding-bottom: 7vh;
+}
+.rie-cartel {
+  position: relative;
+  width: calc(100 * var(--r));
+  height: calc(92 * var(--r));
+  color: #111;
+  text-align: center;
+  animation: rie-golpe 0.3s linear calc(var(--pega) + 0.98s) both;
+}
+.rie-lugar[data-se-va] .rie-cartel { animation: rie-cae 0.42s cubic-bezier(0.5, -0.25, 0.9, 0.5) forwards; }
+.rie-cartel p { margin: 0; }
+
+/* El agua, las ondas y las gotas: antes de que pegue el agua no se ven (si no, esperarían como un punto) */
+.rie-estallido { position: absolute; inset: 0; animation: rie-prende 1ms linear var(--pega) both; }
+@keyframes rie-prende { from { opacity: 0; } to { opacity: 1; } }
+
+/* El agua, renderizada en Blender: 12 cuadros de cómo se abre y después la imagen grande, que tiembla como gelatina.
+   Las medidas son las de la cámara de arte/riego/splash.py: 115 por 155, con el centro en 50, 46. */
+.rie-agua { position: absolute; left: calc(-7.5 * var(--r)); top: calc(-31.5 * var(--r)); width: calc(115 * var(--r)); height: calc(155 * var(--r)); animation: rie-tiembla 1.5s ease-in-out calc(var(--pega) + 0.4s) infinite; }
+.rie-agua > * { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
+.rie-abre { background: 0 0 / 400% 300%; animation: rie-abre 0.4s step-end var(--pega) both, rie-apaga 1ms linear calc(var(--pega) + 0.47s) forwards; }
+.rie-splash { animation: rie-aparece 0.09s linear calc(var(--pega) + 0.375s) both; }
+.rie-ondea { animation: rie-ondea 1.3s ease-in-out calc(var(--pega) + 0.5s) infinite alternate both; }
+.rie-sombra { translate: 0 calc(1.6 * var(--r)); animation: rie-aparece 0.3s linear calc(var(--pega) + 0.2s) both; }
+
+/* El golpe: dos ondas finas que se abren en el agua */
+.rie-onda { position: absolute; left: 50%; top: calc(46 * var(--r)); width: calc(100 * var(--r)); height: calc(88 * var(--r)); margin: calc(-44 * var(--r)) calc(-50 * var(--r)); border: calc(1.7 * var(--r)) solid #DDFBFF; border-radius: 50%; animation: rie-onda 0.6s cubic-bezier(0.1, 0.7, 0.3, 1) var(--pega) both; }
+.rie-onda-2 { border-width: calc(0.9 * var(--r)); animation-duration: 0.8s; animation-delay: calc(var(--pega) + 0.1s); }
+
+/* Las gotas salen disparadas, más rápido que la mancha; de costado se van frenando y para arriba suben y caen */
+.rie-gota, .rie-gota b, .rie-gota u { position: absolute; }
+.rie-gota { left: 50%; top: calc(45 * var(--r)); animation: rie-vuela-x var(--dura) cubic-bezier(0.05, 0.55, 0.5, 1) var(--pega) both; }
+.rie-gota b { animation: rie-vuela-y var(--dura) var(--pega) both; }
+.rie-gota u { width: calc(1.35 * var(--t)); height: calc(1.35 * var(--t)); margin: calc(var(--t) * -0.675); background-size: 400% 100%; }
+
+/* Los textos */
+.rie-titulo {
+  position: absolute;
+  left: 50%;
+  top: calc(13.5 * var(--r));
+  translate: -50% 0;
+  rotate: -5deg;
+  display: grid;
+  color: #E8FF3A;
+  font: 400 calc(18.6 * var(--r)) / 0.92 var(--marca);
+  text-transform: uppercase;
+  white-space: nowrap;
+  /* el contorno es del azul profundo del agua, no negro */
+  -webkit-text-stroke: calc(1.9 * var(--r)) #0B2A55;
+  paint-order: stroke fill;
+  filter: drop-shadow(calc(0.6 * var(--r)) calc(1 * var(--r)) 0 #0B2A55);
+}
+.rie-titulo span { animation: rie-estampa 0.3s cubic-bezier(0.3, 0, 0.2, 1) calc(var(--pega) + 0.05s) both; }
+.rie-titulo span + span { animation-delay: calc(var(--pega) + 0.15s); }
+.rie-litros {
+  position: absolute;
+  left: 41%;
+  top: calc(51 * var(--r));
+  translate: -50% 0;
+  rotate: 2.5deg;
+  padding: 0.12em 0.5em 0.2em;
+  border: 4px solid #111;
+  background: #FFFDF4;
+  box-shadow: 5px 5px 0 #111;
+  font: 400 calc(6.4 * var(--r)) / 1 var(--cartel);
+  white-space: nowrap;
+  animation: rie-salta 0.34s linear calc(var(--pega) + 0.24s) both;
+}
+.rie-litros b { font-weight: 400; font-size: calc(13 * var(--r)); font-variant-numeric: tabular-nums; }
+.rie-litros-chico b { font-size: calc(8 * var(--r)); }
+/* sin litros, el nombre sube, pero no tanto como para quedar debajo de los XP */
+.rie-cartel:not(:has(.rie-litros)) .rie-planta { top: calc(65 * var(--r)); }
+.rie-planta {
+  position: absolute;
+  left: 50%;
+  top: calc(69 * var(--r));
+  translate: -50% 0;
+  max-width: calc(76 * var(--r));
+  padding: 0.28em 0.7em 0.36em;
+  overflow: hidden;
+  background: #111;
+  color: #E8FF3A;
+  font: 400 calc(5 * var(--r)) / 1.1 var(--cartel);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: rie-sube 0.3s cubic-bezier(0.2, 0.8, 0.3, 1) calc(var(--pega) + 0.6s) both;
+}
+.rie-xp {
+  position: absolute;
+  right: 0;
+  top: calc(47 * var(--r));
+  rotate: 11deg;
+  padding: 0.24em 0.5em 0.3em;
+  border: 4px solid #111;
+  background: #FF2E93;
+  box-shadow: 4px 4px 0 #111;
+  font: 400 calc(7.4 * var(--r)) / 1 var(--cartel);
+  white-space: nowrap;
+  animation: rie-estampa 0.26s cubic-bezier(0.3, 0, 0.2, 1) calc(var(--pega) + 0.86s) both;
+}
+.rie-racha {
+  position: absolute;
+  left: 50%;
+  top: calc(80.5 * var(--r));
+  translate: -50% 0;
+  rotate: -2deg;
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.24em 0.6em 0.3em;
+  border: 3px solid #111;
+  background: #E8FF3A;
+  box-shadow: 3px 3px 0 #111;
+  font: 400 calc(4.8 * var(--r)) / 1.1 var(--cartel);
+  white-space: nowrap;
+  animation: rie-estampa 0.26s cubic-bezier(0.3, 0, 0.2, 1) calc(var(--pega) + 1.2s) both;
+}
+.rie-racha svg { width: 1.2em; height: 1.2em; fill: #FF2E93; }
+
+@keyframes rie-abre {
+  0% { background-position: 0 0; } 8.33% { background-position: 33.33% 0; } 16.67% { background-position: 66.67% 0; } 25% { background-position: 100% 0; }
+  33.33% { background-position: 0 50%; } 41.67% { background-position: 33.33% 50%; } 50% { background-position: 66.67% 50%; } 58.33% { background-position: 100% 50%; }
+  66.67% { background-position: 0 100%; } 75% { background-position: 33.33% 100%; } 83.33% { background-position: 66.67% 100%; } 91.67%, 100% { background-position: 100% 100%; }
+}
+@keyframes rie-apaga { to { opacity: 0; } }
+@keyframes rie-ondea { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rie-tiembla { 0%, 100% { transform: none; } 30% { transform: scale(1.022, 0.98) rotate(0.5deg); } 65% { transform: scale(0.982, 1.024) rotate(-0.5deg); } }
+@keyframes rie-onda { from { opacity: 1; scale: 0.2; } 60% { opacity: 1; } to { opacity: 0; scale: 1.75; } }
+@keyframes rie-vuela-x { from { transform: translateX(calc(var(--x) * 0.12)); } to { transform: translateX(var(--x)); visibility: hidden; } }
+@keyframes rie-vuela-y { 0% { transform: translateY(calc(var(--y) * 0.12)); animation-timing-function: cubic-bezier(0.05, 0.6, 0.4, 1); } 46% { transform: translateY(var(--y)); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); } 100% { transform: translateY(calc(var(--y) + 62 * var(--r))); } }
+@keyframes rie-estampa { from { opacity: 0; transform: scale(2.1); } 55% { opacity: 1; transform: scale(0.9); } to { opacity: 1; transform: none; } }
+@keyframes rie-salta { 0% { opacity: 0; transform: scale(0.3); } 40% { opacity: 1; transform: scale(1.18); } 70% { transform: scale(0.95); } 100% { opacity: 1; transform: none; } }
+@keyframes rie-sube { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
+/* El sello de los XP pega y todo el cartel se sacude */
+@keyframes rie-golpe { 0%, 100% { transform: none; } 20% { transform: translate(-5px, 4px) rotate(-1.2deg); } 45% { transform: translate(4px, -2px) rotate(0.8deg); } 70% { transform: translate(-2px, 1px); } }
+/* la punta de arriba del agua también tiene que salir de la pantalla */
+@keyframes rie-cae { to { transform: translateY(108vh) rotate(9deg); } }
+@keyframes rie-aparece { from { opacity: 0; } to { opacity: 1; } }
+
+
+/* Con menos movimiento: aparece todo junto y se va */
+.rie-lugar[data-quieto] :is(.rie-onda, .rie-gota, .rie-abre) { display: none; }
+.rie-lugar[data-quieto] :is(.rie-cartel, .rie-cartel *) { animation: none; opacity: 1; }
+.rie-lugar[data-quieto] { transition: opacity 0.3s; animation: rie-aparece 0.3s linear var(--pega) both; }
+.rie-lugar[data-quieto][data-se-va] { opacity: 0; animation: none; }

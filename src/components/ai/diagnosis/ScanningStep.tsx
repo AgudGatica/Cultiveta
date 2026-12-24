@@ -1,0 +1,64 @@
+import React, { useEffect, useState } from 'react';
+import { X } from 'lucide-react';
+import { PLANT_PROBLEMS } from '../../../data/plantProblems';
+import { playSound } from '../../../services/audio';
+import type { ShownPhoto } from '../../../utils/plantDiagnosis';
+import { LeafDrawing } from './LeafDrawing';
+
+/** Los que se distinguen de un vistazo: van pasando mientras compara. */
+const DECK = PLANT_PROBLEMS.filter((p) => p.leaf.marks?.length || (p.leaf.shape && p.leaf.shape !== 'normal'));
+const FLIP_MS = 620;
+const LINE_MS = 3400;
+/** Dónde se posa la mira en cada vuelta (en % de la foto). */
+const TARGETS = [[34, 38], [64, 30], [52, 58], [28, 62], [70, 55], [45, 26]];
+
+interface ScanningStepProps {
+  photos: ShownPhoto[];
+  cropName?: string;
+  onCancel: () => void;
+}
+
+/** La espera: la foto con el escáner que sube y baja, y los problemas de la base que van pasando. */
+export const ScanningStep: React.FC<ScanningStepProps> = ({ photos, cropName, onCancel }) => {
+  const lines = [
+    'Mirando los colores y las manchas',
+    'Buscando bichos y hongos',
+    `Comparando con ${PLANT_PROBLEMS.length} problemas`,
+    cropName ? 'Cruzando con tus riegos, el pH y el clima' : 'Cruzando con lo que me contaste',
+    'Eligiendo lo más probable',
+  ];
+  const [line, setLine] = useState(0);
+  const [flip, setFlip] = useState(0);
+  useEffect(() => {
+    playSound('luz');
+    const next = setInterval(() => {
+      setLine((l) => Math.min(l + 1, lines.length - 1));
+      playSound('nota', { volume: 0.35, rate: 2 ** ([-5, -2, 0, 3, 7][Math.floor(Math.random() * 5)] / 12) });
+    }, LINE_MS);
+    const flips = setInterval(() => setFlip((f) => f + 1), FLIP_MS);
+    return () => {
+      clearInterval(next);
+      clearInterval(flips);
+    };
+  }, [lines.length]);
+  const photo = photos[Math.floor(line / 2) % photos.length];
+  const [x, y] = TARGETS[Math.floor(flip / 3) % TARGETS.length];
+  const problem = DECK[(flip * 7) % DECK.length];
+
+  return (
+    <div className="dia-mirando">
+      <img key={photo.src} className="dia-mirando-foto" src={photo.src} alt="Tu foto" />
+      <div className="dia-escaner" aria-hidden="true" />
+      <div className="dia-mira" aria-hidden="true" style={{ left: `${x}%`, top: `${y}%` }}><i /><i /><i /><i /></div>
+      <button type="button" className="sem-control dia-cancelar" onClick={onCancel} aria-label="Cancelar"><X aria-hidden="true" /></button>
+      <div className="dia-mirando-pie">
+        <div className="dia-calco" key={problem.id} aria-hidden="true"><LeafDrawing look={problem.leaf} /><p>{problem.short}</p></div>
+        <div>
+          <p className="dia-mirando-linea" role="status" key={line}>{lines[line]}…</p>
+          <ol aria-hidden="true">{lines.map((l, i) => <li key={l} data-hecha={i < line || undefined} data-aca={i === line || undefined} />)}</ol>
+          <p className="dia-mirando-nota">Puede tardar un minuto.</p>
+        </div>
+      </div>
+    </div>
+  );
+};

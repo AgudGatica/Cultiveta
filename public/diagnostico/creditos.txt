@@ -1,0 +1,105 @@
+Fotos de referencia del diagnóstico de Cultiveta. Todas están recortadas y achicadas a partir del original.
+Se usan con la licencia que eligió cada autor; las CC BY-SA recortadas se comparten con esa misma licencia.
+Licencias: https://creativecommons.org/licenses/
+
+Lámina 1. CARENCIAS 1: nitrógeno, fósforo, potasio, calcio
+- falta-nitrogeno (nitrogeno-escala): Llewellyn y otros, 2023. Plants 12(3):422. CC BY 4.0. https://doi.org/10.3390/plants12030422
+- falta-nitrogeno (nitrogeno-vege): Cockson y otros, 2019. Applied Sciences 9(20):4432. CC BY 4.0. https://doi.org/10.3390/app9204432
+- falta-nitrogeno (nitrogeno-planta): Llewellyn y otros, 2023. Plants 12(3):422. CC BY 4.0. https://doi.org/10.3390/plants12030422
+- falta-fosforo (fosforo-hoja): Llewellyn y otros, 2023. Plants 12(3):422. CC BY 4.0. https://doi.org/10.3390/plants12030422
+- falta-fosforo (fosforo-escala): Llewellyn y otros, 2023. Plants 12(3):422. CC BY 4.0. https://doi.org/10.3390/plants12030422
+- falta-fosforo (fosforo-vege): Cockson y otros, 2019. Applied Sciences 9(20):4432. CC BY 4.0. https://doi.org/10.3390/app9204432
+- falta-fosforo (fosforo-planta): Llewellyn y otros, 2023. Plants 12(3):422. CC BY 4.0. https://doi.org/10.3390/plants12030422
+- falta-potasio (potasio-hoja): Llewellyn y otros, 2023. Plants 12(3):422. CC BY 4.0. https://doi.org/10.3390/plants12030422
+- falta-potasio (potasio-vege): Cockson y otros, 2019. Applied Sciences 9(20):4432. CC BY 4.0. https://doi.org/10.3390/app9204432
+- falta-potasio (potasio-vege2): Cockson y otros, 2019. Applied Sciences 9(20):4432. CC BY 4.0. https://doi.org/10.3390/app9204432
+- falta-potasio (potasio-planta): Llewellyn y otros, 2023. Plants 12(3):422. CC BY 4.0. https://doi.org/10.3390/plants12030422
+- falta-calcio (calcio-hoja): Llewellyn y otros, 2023. Plants 12(3):422. CC BY 4.0. https://doi.org/10.3390/plants12030422
+- falta-calcio (calcio-hoja2): Llewellyn y otros, 2023. Plants 12(3):422. CC BY 4.0. https://doi.org/10.3390/plants12030422
+- falta-calcio (calcio-vege): Cockson y otros, 2019. Applied Sciences 9(20):4432. CC BY 4.0. https://doi.org/10.3390/app9204432
+- falta-calcio (calcio-punta): Llewellyn y otros, 2023. Plants 12(3):422. CC BY 4.0. https://doi.org/10.3390/plants12030422
+
+Lámina 2. CARENCIAS 2: magnesio, azufre, hierro, manganeso, boro, zinc, cobre
+- falta-magnesio (magnesio-escala): Llewellyn y otros, 2023. Plants 12(3):422. CC BY 4.0. https://doi.org/10.3390/plants12030422
+- falta-magnesio (magnesio-vege): Cockson y otros, 2019. Applied Sciences 9(20):4432. CC BY 4.0. https://doi.org/10.3390/app9204432
+- falta-magnesio (magnesio-punta): Llewellyn y otros, 2023. Plants 12(3):422. CC BY 4.0. https://doi.org/10.3390/plants12030422
+- falta-magnesio (magnesio-planta): Llewellyn y otros, 2023. Plants 12(3):422. CC BY 4.0. https://doi.org/10.3390/plants12030422
+- falta-azufre (azufre-escala): Llewellyn y otros, 2023. Plants 12(3):422. CC BY 4.0. https://doi.org/10.3390/plants12030422
+- falta-azufre (azufre-punta): Llewellyn y otros, 2023. Plants 12(3):422. CC BY 4.0. https://doi.org/10.3390/plants12030422
+- falta-azufre (azufre-vege): Cockson y otros, 2019. Applied Sciences 9(20):4432. CC BY 4.0. https://doi.org/10.3390/app9204432
+- falta-hierro (hierro-vege): Cockson y otros, 2019. Applied Sciences 9(20):4432. CC BY 4.0. https://doi.org/10.3390/app9204432
+- falta-hierro (hierro-hoja): Cockson y otros, 2019. Applied Sciences 9(20):4432. CC BY 4.0. https://doi.org/10.3390/app9204432
+- falta-manganeso (manganeso-hoja): Cockson y otros, 2019. Applied Sciences 9(20):4432. CC BY 4.0. https://doi.org/10.3390/app9204432
+- falta-manganeso (manganeso-vege): Cockson y otros, 2019. Applied Sciences 9(20):4432. CC BY 4.0. https://doi.org/10.3390/app9204432
+- falta-boro (boro-punta): Cockson y otros, 2019. Applied Sciences 9(20):4432. CC BY 4.0. https://doi.org/10.3390/app9204432
+- falta-boro (boro-avanzada): Cockson y otros, 2019. Applied Sciences 9(20):4432. CC BY 4.0. https://doi.org/10.3390/app9204432
+- falta-zinc (zinc-hoja): Cockson y otros, 2019. Applied Sciences 9(20):4432. CC BY 4.0. https://doi.org/10.3390/app9204432
+- falta-cobre (cobre-punta): Cockson y otros, 2019. Applied Sciences 9(20):4432. CC BY 4.0. https://doi.org/10.3390/app9204432
+
+Lámina 3. EXCESOS, AGUA Y RAÍZ
+- exceso-nitrogeno (exceso-n-hojas): Saloner y Bernstein, 2020. Frontiers in Plant Science 11:572293. CC BY 4.0. https://doi.org/10.3389/fpls.2020.572293
+- exceso-fertilizante (exceso-n-planta2): Anderson y otros, 2021. PLoS ONE 16:e0252985. CC BY 4.0. https://doi.org/10.1371/journal.pone.0252985
+- exceso-amonio (amonio-punta): Saloner y Bernstein, 2022. Frontiers in Plant Science 13:830224. CC BY 4.0. https://doi.org/10.3389/fpls.2022.830224
+- exceso-manganeso (exceso-mn-inicio): Cockson y otros, 2019. Applied Sciences 9(20):4432. CC BY 4.0. https://doi.org/10.3390/app9204432
+- exceso-manganeso (exceso-mn-hoja): Cockson y otros, 2019. Applied Sciences 9(20):4432. CC BY 4.0. https://doi.org/10.3390/app9204432
+- exceso-boro (exceso-boro-hoja): Cockson y otros, 2019. Applied Sciences 9(20):4432. CC BY 4.0. https://doi.org/10.3390/app9204432
+- falta-riego (sequia-planta): Crispim Massuela y otros, 2026. Frontiers in Plant Science 17. CC BY 4.0. https://doi.org/10.3389/fpls.2026.1930650
+- raiz-podrida (raiz-planta): Punja y otros, 2024. Plants 13(6):786. CC BY 4.0. https://doi.org/10.3390/plants13060786
+- raiz-podrida (raiz-raices): Punja y otros, 2024. Plants 13(6):786. CC BY 4.0. https://doi.org/10.3390/plants13060786
+- raiz-podrida (raiz-tallo): Punja y otros, 2024. Plants 13(6):786. CC BY 4.0. https://doi.org/10.3390/plants13060786
+- raiz-podrida (raiz-marchita): Punja y otros, 2024. Plants 13(6):786. CC BY 4.0. https://doi.org/10.3390/plants13060786
+- raiz-podrida (raiz-base): Punja, 2021. Pest Management Science 77:3857. CC BY. https://doi.org/10.1002/ps.6307
+- mal-de-plantula (mal-plantula-caida): Punja y otros, 2024. Plants 13(6):786. CC BY 4.0. https://doi.org/10.3390/plants13060786
+- mal-de-plantula (mal-plantula-bandeja): Punja y otros, 2024. Plants 13(6):786. CC BY 4.0. https://doi.org/10.3390/plants13060786
+- mal-de-plantula (mal-plantula-base): Punja y otros, 2024. Plants 13(6):786. CC BY 4.0. https://doi.org/10.3390/plants13060786
+
+Lámina 4. HONGOS, BACTERIAS Y VIRUS
+- oidio (oidio-hoja): Punja, 2021. Pest Management Science 77:3857. CC BY. https://doi.org/10.1002/ps.6307
+- oidio (oidio-inicio): Punja y otros, 2019. Frontiers in Plant Science 10:1120. CC BY 4.0. https://doi.org/10.3389/fpls.2019.01120
+- oidio (oidio-cogollo): Punja y otros, 2024. Plants 13(6):786. CC BY 4.0. https://doi.org/10.3390/plants13060786
+- oidio (oidio-punta): Punja y otros, 2019. Frontiers in Plant Science 10:1120. CC BY 4.0. https://doi.org/10.3389/fpls.2019.01120
+- botrytis (botrytis-cogollo): Punja y otros, 2019. Frontiers in Plant Science 10:1120. CC BY 4.0. https://doi.org/10.3389/fpls.2019.01120
+- botrytis (botrytis-adentro): Punja, 2021. Pest Management Science 77:3857. CC BY. https://doi.org/10.1002/ps.6307
+- botrytis (botrytis-avanzada): Punja y otros, 2024. Plants 13(6):786. CC BY 4.0. https://doi.org/10.3390/plants13060786
+- botrytis (botrytis-hoja): Punja y otros, 2019. Frontiers in Plant Science 10:1120. CC BY 4.0. https://doi.org/10.3389/fpls.2019.01120
+- botrytis (fusarium-cogollo): Punja y otros, 2025. Journal of Fungi 11:528. CC BY 4.0. https://doi.org/10.3390/jof11070528
+- mancha-foliar (mancha-hoja): Punja y otros, 2024. Plants 13(6):786. CC BY 4.0. https://doi.org/10.3390/plants13060786
+- mancha-foliar (mancha-hoja2): Punja y otros, 2024. Plants 13(6):786. CC BY 4.0. https://doi.org/10.3390/plants13060786
+- viroide (viroide-planta): Punja y otros, 2023. International Journal of Molecular Sciences 25:14. CC BY 4.0. https://doi.org/10.3390/ijms25010014
+- viroide (viroide-cogollo): Punja y otros, 2024. Plants 13(6):786. CC BY 4.0. https://doi.org/10.3390/plants13060786
+- virus (virus-hojas): Hadad y otros, 2019. Viruses 11:802. CC BY 4.0. https://doi.org/10.3390/v11090802
+- virus (virus-hojas2): Hadad y otros, 2019. Viruses 11:802. CC BY 4.0. https://doi.org/10.3390/v11090802
+
+Lámina 5. BICHOS
+- aranuela (aranuela-dano): Rikva. Wikimedia Commons. Dominio público. https://commons.wikimedia.org/wiki/File:Spint_op_Cannabis_Sativa.jpg
+- aranuela (aranuela-bicho): Mike Bowie. iNaturalist. CC BY 4.0. https://www.inaturalist.org/observations/92339870
+- acaro-bronceado (acaro-bronceado-punta): Whitney Cranshaw, Colorado State University, Bugwood.org. NC State Extension. CC BY 4.0. https://content.ces.ncsu.edu/hemp-russet-mite-in-industrial-hemp
+- acaro-bronceado (acaro-bronceado-bicho): Whitney Cranshaw, Colorado State University, Bugwood.org. NC State Extension. CC BY 4.0. https://content.ces.ncsu.edu/hemp-russet-mite-in-industrial-hemp
+- acaro-blanco (acaro-blanco-bicho): Sin autor declarado. iNaturalist. CC0. https://www.inaturalist.org/observations/194318267
+- pulgones (pulgon-tallo): López Restrepo y Kovalchuk, 2025. Plants 14:931. CC BY 4.0. https://doi.org/10.3390/plants14060931
+- pulgones (pulgon-bicho): López Restrepo y Kovalchuk, 2025. Plants 14:931. CC BY 4.0. https://doi.org/10.3390/plants14060931
+- mosca-blanca (mosca-grupo): Mike Bowie. iNaturalist. CC BY 4.0. https://www.inaturalist.org/observations/35973145
+- trips (trips-dano): Sin autor declarado. iNaturalist. CC0. https://www.inaturalist.org/observations/44721095
+- trips (trips-bicho): Sin autor declarado. iNaturalist. CC0. https://www.inaturalist.org/observations/10629194
+- minador (minador-hoja): B. Phalan. iNaturalist. CC BY 4.0. https://www.inaturalist.org/observations/211194319
+- mosquita-sustrato (mosquita-trampa): Igor Balashov. iNaturalist. CC BY 4.0. https://www.inaturalist.org/observations/338861920
+- orugas (oruga-planta): Falcón-Brindis y otros, 2022. Insects 13:519. CC BY 4.0. https://doi.org/10.3390/insects13060519
+- cochinillas (cochinilla-grupo): Joss Carr. iNaturalist. CC BY 4.0. https://www.inaturalist.org/observations/247117747
+- hormigas (hormiga-corte): Thomaz Ricardo Favreto Sinani. iNaturalist. CC BY 4.0. https://www.inaturalist.org/observations/216819756
+
+Lámina 6. SANA, COSAS NORMALES Y FLORES
+- sana (sana-planta): Llewellyn y otros, 2023. Plants 12(3):422. CC BY 4.0. https://doi.org/10.3390/plants12030422
+- sana (sana-vege): Ryan Donnelly. iNaturalist. CC BY 4.0. https://www.inaturalist.org/observations/24482352
+- sana (sana-hoja): Joey Santore. iNaturalist. CC BY 4.0. https://www.inaturalist.org/observations/29757822
+- sana (sana-plantula): Trav1085. Wikimedia Commons. CC BY-SA 3.0. https://commons.wikimedia.org/wiki/File:Cannabis_seedling_-_seven_days.jpg
+- sana (sana-joven): Yurii Basov. iNaturalist. CC BY 4.0. https://www.inaturalist.org/observations/45760694
+- envejecimiento (vejez-planta): Llewellyn y otros, 2023. Plants 12(3):422. CC BY 4.0. https://doi.org/10.3390/plants12030422
+- violeta-natural (violeta-cogollo): Punja y Holmes, 2020. Frontiers in Plant Science 11:718. CC BY 4.0. https://doi.org/10.3389/fpls.2020.00718
+- violeta-natural (violeta-cogollo2): Punja y Holmes, 2020. Frontiers in Plant Science 11:718. CC BY 4.0. https://doi.org/10.3389/fpls.2020.00718
+- variegada (variegada-hoja): Punja y otros, 2023. International Journal of Molecular Sciences 25:14. CC BY 4.0. https://doi.org/10.3390/ijms25010014
+- variegada (variegada-hojas): Punja y otros, 2023. International Journal of Molecular Sciences 25:14. CC BY 4.0. https://doi.org/10.3390/ijms25010014
+- hermafrodita (herma-cogollo): Punja y Holmes, 2020. Frontiers in Plant Science 11:718. CC BY 4.0. https://doi.org/10.3389/fpls.2020.00718
+- hermafrodita (semillas-cogollo): Punja y Holmes, 2020. Frontiers in Plant Science 11:718. CC BY 4.0. https://doi.org/10.3389/fpls.2020.00718
+- macho (macho-flores): Matt Berger. iNaturalist. CC BY 4.0. https://www.inaturalist.org/observations/89996249
+- macho (macho-bolita): Алёна Осипова. iNaturalist. CC BY 4.0. https://www.inaturalist.org/observations/185747990
+- cosecha (madura-cogollo): Punja y Holmes, 2020. Frontiers in Plant Science 11:718. CC BY 4.0. https://doi.org/10.3389/fpls.2020.00718

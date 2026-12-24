@@ -3,6 +3,7 @@ import {
   Sparkles,
   Send,
   Bot,
+  Camera,
   User,
   Sprout,
   Droplets,
@@ -15,6 +16,7 @@ import {
   Zap,
 } from 'lucide-react';
 import {
+  AIPhotoAnalysis,
   Cultivation,
   Watering,
   EnvironmentRecord,
@@ -33,8 +35,17 @@ import { LazyModal, lazyNamed } from '../common/LazyLoad';
 import { visibleWeek } from '../../utils/weeklyRecap';
 import { buildWeekRecap } from '../../utils/weeklyRecapCards';
 import { RecapEntry } from './weekly/RecapEntry';
+import { DiagnosisEntry } from './diagnosis/DiagnosisEntry';
+import type { DiagnosisStart } from './diagnosis/DiagnosisFlow';
 
 const RecapDeck = lazyNamed(() => import('./weekly/RecapDeck'), 'RecapDeck');
+
+/** Con qué arranca la charla: lo que dijo un diagnóstico. */
+export interface ChatTopic {
+  id: string;
+  cropId: string;
+  text: string;
+}
 
 export interface AIAssistantViewProps {
   cultivations: Cultivation[];
@@ -51,6 +62,9 @@ export interface AIAssistantViewProps {
   isRecapOpen: boolean;
   onOpenRecap: () => void;
   onCloseRecap: () => void;
+  diagnoses: AIPhotoAnalysis[];
+  onDiagnose: (start: DiagnosisStart) => void;
+  topic?: ChatTopic;
 }
 
 export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
@@ -67,6 +81,9 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
   isRecapOpen,
   onOpenRecap,
   onCloseRecap,
+  diagnoses,
+  onDiagnose,
+  topic,
 }) => {
   const recap = useMemo(
     () =>
@@ -104,6 +121,15 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
+
+  // Se llegó desde un diagnóstico: la charla sigue por ahí
+  const topicSeen = useRef('');
+  useEffect(() => {
+    if (!topic || topicSeen.current === topic.id) return;
+    topicSeen.current = topic.id;
+    setSelectedCropId(topic.cropId);
+    setMessages((prev) => [...prev, { id: topic.id, sender: 'ai', text: topic.text, timestamp: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) }]);
+  }, [topic]);
 
   // Al entrar no se baja hasta el chat: arriba está "Tu semana"
   useEffect(() => {
@@ -251,6 +277,8 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
         <RecapDeck recap={recap} userId={userId} onClose={onCloseRecap} />
       </LazyModal>
     )}
+
+    <DiagnosisEntry history={diagnoses} onStart={() => onDiagnose({ cropId: selectedCropId || undefined })} onOpen={(saved) => onDiagnose({ saved })} />
 
     <div className="bg-white rounded-3xl border border-chip-line shadow-xs flex flex-col h-[calc(100dvh-140px-env(safe-area-inset-bottom,0px))] min-h-[500px]">
       {/* Chat Top Header with Crop Context Selector and Summary Mode Switch */}
@@ -493,6 +521,21 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
           }}
           className="flex items-center gap-2"
         >
+          <button
+            type="button"
+            id="ai-chat-photo-btn"
+            aria-label="Preguntar con una foto"
+            title="Preguntar con una foto"
+            disabled={loading}
+            onClick={() => {
+              // lo que ya escribió viaja como su pregunta
+              onDiagnose({ cropId: selectedCropId || undefined, question: inputMessage.trim() || undefined });
+              setInputMessage('');
+            }}
+            className="min-h-11 min-w-11 inline-flex items-center justify-center p-3 rounded-2xl bg-surface border border-chip-line text-ink transition-all disabled:opacity-40 cursor-pointer"
+          >
+            <Camera className="w-5 h-5" />
+          </button>
           <input
             id="ai-chat-input"
             type="text"
@@ -504,7 +547,7 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
             value={inputMessage}
             onChange={(e) => setInputMessage(e.target.value)}
             disabled={loading}
-            className="flex-1 px-4 py-2.5 rounded-2xl bg-surface border border-chip-line text-ink text-xs sm:text-sm focus:outline-hidden focus:border-brand focus:bg-white font-medium"
+            className="flex-1 min-w-0 px-4 py-2.5 rounded-2xl bg-surface border border-chip-line text-ink text-xs sm:text-sm focus:outline-hidden focus:border-brand focus:bg-white font-medium"
           />
           <button
             type="submit"
