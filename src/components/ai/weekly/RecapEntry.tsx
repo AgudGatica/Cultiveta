@@ -1,10 +1,23 @@
 import React from 'react';
-import { Volume2 } from 'lucide-react';
+import { CalendarClock, Volume2 } from 'lucide-react';
+import { nextRecapDay, recapClock, type WeekRange } from '../../../utils/weeklyRecap';
 import type { WeekRecap } from '../../../utils/weeklyRecapCards';
 import { DeckPhoto } from '../deck/pieces';
-import { weekText } from './dates';
+import { sundayText, weekText } from './dates';
 import '../deck/deck.css';
 import './semana.css';
+
+/** Cuándo sale: quien entra a mitad de semana no va a encontrar todavía lo que acaba de anotar. */
+const Schedule: React.FC<{ week: WeekRange }> = ({ week }) => {
+  const { today } = recapClock(Date.now());
+  const next = nextRecapDay(week);
+  return (
+    <small className="sem-sale">
+      <CalendarClock aria-hidden="true" />
+      <span><b>Sale cada domingo a las 4:20&nbsp;p.&nbsp;m.</b> {next === today ? 'El nuevo sale hoy.' : `Lo de esta semana lo ves el ${sundayText(next, today)}.`}</span>
+    </small>
+  );
+};
 
 /** La tarjeta de Cultiveta IA que abre "Tu semana". */
 export const RecapEntry: React.FC<{ recap: WeekRecap; userId?: string; onOpen: () => void }> = ({ recap, userId, onOpen }) => {
@@ -12,7 +25,8 @@ export const RecapEntry: React.FC<{ recap: WeekRecap; userId?: string; onOpen: (
     return (
       <section className="sem-entrada" aria-labelledby="sem-entrada-titulo">
         <h2 id="sem-entrada-titulo">Tu semana</h2>
-        <p>Los domingos a las 4:20 te contamos cómo te fue: tus riegos, el clima y cuánto cambiaron tus plantas. Solo hace falta que anotes algo.</p>
+        <p>Te contamos cómo te fue: tus riegos, el clima y cuánto cambiaron tus plantas. Solo hace falta que anotes algo.</p>
+        <Schedule week={recap.week} />
       </section>
     );
   }
@@ -31,6 +45,7 @@ export const RecapEntry: React.FC<{ recap: WeekRecap; userId?: string; onOpen: (
       <h2 id="sem-entrada-titulo">Tu semana está lista</h2>
       <p>{weekText(recap.week)}: {list}.</p>
       <button type="button" className="sem-boton sem-boton-amarillo" onClick={onOpen}><Volume2 aria-hidden="true" />Ver mi semana</button>
+      <Schedule week={recap.week} />
     </section>
   );
 };

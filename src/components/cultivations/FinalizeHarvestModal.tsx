@@ -4,6 +4,7 @@ import { Cultivation, Harvest } from '../../types';
 import { harvestService } from '../../services/harvestService';
 import { cultivationService } from '../../services/cultivationService';
 import { getLocalTodayDateOnly } from '../../utils/growthStageUtils';
+import { DecimalInput } from '../common/DecimalInput';
 
 interface FinalizeHarvestModalProps {
   isOpen: boolean;
@@ -226,18 +227,14 @@ export const FinalizeHarvestModal: React.FC<FinalizeHarvestModalProps> = ({
               <span>Peso estimado de cosecha (gramos) *</span>
             </label>
             <div className="relative">
-              <input
+              <DecimalInput
                 id="harvest-weight-input"
                 data-testid="harvest-weight-input"
-                type="number"
-                step="0.1"
-                min="0.1"
+                min={0.1}
                 required
-                placeholder="ej. 165.5"
+                placeholder="ej. 165,5"
                 value={estimatedWeight}
-                onChange={(e) =>
-                  setEstimatedWeight(e.target.value === '' ? '' : parseFloat(e.target.value))
-                }
+                onValue={setEstimatedWeight}
                 className="w-full px-4 py-2.5 rounded-2xl bg-warn-bg border border-warn-line text-ink text-base font-extrabold focus:outline-hidden focus:border-warn-line focus:bg-white transition-colors"
               />
               <span className="absolute right-4 top-2.5 text-xs font-bold text-ink-subtle">g</span>
@@ -288,15 +285,11 @@ export const FinalizeHarvestModal: React.FC<FinalizeHarvestModalProps> = ({
                   <label className="block text-ink-muted font-semibold mb-1">
                     Peso Húmedo (opcional en g)
                   </label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    min="0"
+                  <DecimalInput
+                    min={0}
                     placeholder="ej. 600"
                     value={wetWeightGrams}
-                    onChange={(e) =>
-                      setWetWeightGrams(e.target.value === '' ? '' : parseFloat(e.target.value))
-                    }
+                    onValue={setWetWeightGrams}
                     className="w-full px-3 py-1.5 rounded-xl bg-white border border-line text-xs text-ink"
                   />
                 </div>

@@ -136,10 +136,11 @@ if (!pedidas.length) {
   const CUADRO = { ancho: 372, alto: 330, rotulo: 44, columnas: 5, borde: 8 };
   const creditos = [];
   for (const [n, lamina] of LAMINAS.entries()) {
-    const fotos = lamina.fotos.map((id) => {
+    const fotos = lamina.fotos.map((pedida) => {
+      const [id, rotulo] = [pedida].flat();
       const f = FOTOS.find((x) => x.id === id);
       if (!f) throw new Error(`La lámina ${n + 1} pide la foto ${id}, que no está en fotos.mjs`);
-      return { id, p: f.p, t: f.t, ruta: join(SALIDA, `${id}.webp`) };
+      return { id, p: rotulo || f.p, t: f.t, ruta: join(SALIDA, `${id}.webp`) };
     });
     const data = await page.evaluate(
       async ({ titulo, fotos, k }) => {

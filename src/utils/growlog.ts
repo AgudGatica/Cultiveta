@@ -13,6 +13,7 @@ import { ambientHistory, type AmbientPoint } from './ambientEvaluation';
 import { isCropFinished } from './cropCardInfo';
 import { cropForGenetic } from './indoors';
 import { growMethodOf } from './growMethod';
+import { withEcInMs } from './readings';
 
 export type GrowlogPrivacy = 'unlisted' | 'public';
 export type AvatarMode = 'google' | 'photo' | 'incognito';
@@ -219,6 +220,7 @@ export function buildGrowlog(input: BuildGrowlogInput): Growlog {
     .slice()
     .sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')))
     .slice(-MAX_WATERINGS)
+    .map(withEcInMs)
     .map((w) =>
       drop({
         id: w.id,

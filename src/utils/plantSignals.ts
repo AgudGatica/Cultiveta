@@ -3,10 +3,11 @@
  * clima, la luz y la etapa. Cada dato queda con su rango y con los problemas a los que apunta o que descarta
  * (ids de src/data/plantProblems).
  *
- * No usa la IA: va en el pedido para que la IA lo tenga en cuenta, arma la tarjeta «Tus datos» y corrige la certeza de lo
- * que se vio en la foto (src/utils/plantDiagnosis.ts).
+ * No usa la IA: va en el pedido para que la IA lo tenga en cuenta, arma la tarjeta «Tus datos» y ordena lo que puede ser
+ * (src/utils/plantDiagnosis.ts).
  */
 import type { AIPhotoAnalysis, Cultivation, EnvironmentRecord, Genetics, GrowMethod, PhotoRecord, Watering } from '../types';
+import { plantProblem } from '../data/plantProblems';
 import { calculateIrrigationForecast, parseWateringTimestamp } from '../services/irrigationForecastService';
 import {
   FLOWER_HUMIDITY_HIGH_PCT,
@@ -20,6 +21,8 @@ import { checkReading, feedPhaseFor, feedTargetFor, type FeedRange } from './fee
 import { GROW_METHOD_LABEL, growMethodOf } from './growMethod';
 import { buildCultivationStageSchedule, daysBetween, getLocalTodayDateOnly, isFloweringStage } from './growthStageUtils';
 import { SOLUTION_CHANGE_DAYS, TANK_TEMP_RANGE } from './hydroTank';
+import { savedInBrief, type SavedDiagnosis } from './plantDiagnosis';
+import { ecInMs } from './readings';
 
 export type SignalId = 'riego' | 'maceta' | 'ph' | 'ec' | 'drenaje' | 'comida' | 'agua' | 'temperatura' | 'humedad' | 'luz' | 'etapa' | 'cambio';
 
@@ -93,8 +96,6 @@ const DROWNED = ['exceso-riego', 'raiz-podrida', 'mosquita-sustrato'];
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const dec = (v: number, digits = 1) => v.toFixed(digits).replace('.', ',');
 const round = (v: number) => dec(v, Number.isInteger(Math.round(v * 10) / 10) ? 0 : 1);
-/** La EC se puede haber anotado en µS/cm (1400) o en mS/cm (1,4). */
-export const ecInMs = (v: number) => (v > 20 ? v / 1000 : v);
 const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
 const ago = (days: number) => (days <= 0 ? 'hoy' : days === 1 ? 'ayer' : `hace ${days} días`);
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -466,6 +467,11 @@ export function signalsForPrompt(s: PlantSignals): string {
 }
 
 const VERDICT = { si: 'dijo que acertaste', 'mas-o-menos': 'dijo que acertaste a medias', no: 'dijo que NO era eso' };
+/** Qué contestó después: si acertó, o cuál de las posibilidades era. */
+const verdict = ({ feedback, was }: SavedDiagnosis) => {
+  const found = was && plantProblem(was)?.name;
+  return feedback ? ` (${found ? `después dijo que era: ${found}` : VERDICT[feedback]})` : '';
+};
 
 /** Lo que Cultiveta IA ya le dijo de esta planta: si el problema sigue, o si no era eso, cambia lo que hay que buscar. */
 export function pastForPrompt(history: AIPhotoAnalysis[], cropId: string): string {
@@ -476,6 +482,6 @@ export function pastForPrompt(history: AIPhotoAnalysis[], cropId: string): strin
     .filter(({ days }) => days <= 45)
     .sort((x, y) => y.a.createdAt.localeCompare(x.a.createdAt))
     .slice(0, 3)
-    .map(({ a, days }) => `- ${days ? `Hace ${days} ${days === 1 ? 'día' : 'días'}` : 'Hoy mismo'} le dijiste que tenía: ${a.possibleCauses[0]}${a.diagnosis!.feedback ? ` (${VERDICT[a.diagnosis!.feedback]})` : ''}.`)
+    .map(({ a, days }) => `- ${days ? `Hace ${days} ${days === 1 ? 'día' : 'días'}` : 'Hoy mismo'} le dijiste: «${savedInBrief(a)}»${verdict(a.diagnosis!)}.`)
     .join('\n');
 }

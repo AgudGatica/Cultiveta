@@ -27,6 +27,7 @@ export const PROBLEM_SOURCES: Record<string, ProblemSource> = {
   purdue: { name: 'Universidad de Purdue: plagas de interior', url: 'https://www.extension.entm.purdue.edu/publications/E-275/E-275.pdf' },
   oregon: { name: 'Universidad de Oregón: orugas del cogollo', url: 'https://extension.oregonstate.edu/catalog/em-9626-corn-earworm-management-hemp' },
   oregon2: { name: 'Universidad de Oregón: viroide', url: 'https://extension.oregonstate.edu/catalog/em-9570-hop-latent-viroid-hemp' },
+  oregon3: { name: 'Universidad de Oregón: machos y hembras en cáñamo', url: 'https://extension.oregonstate.edu/catalog/pub/em9279' },
   pnw: { name: 'Universidades del Pacífico Noroeste: oídio', url: 'https://pnwhandbooks.org/plantdisease/host-disease/hemp-cannabis-sativa-powdery-mildew' },
   ucipm2: { name: 'Universidad de California: cochinillas', url: 'https://ipm.ucanr.edu/QT/mealybugscard.html' },
   ucipm: { name: 'Universidad de California: mosquitas del sustrato', url: 'https://ipm.ucanr.edu/home-and-landscape/fungus-gnats/' },
@@ -48,5 +49,6 @@ export const PROBLEM_SOURCES: Record<string, ProblemSource> = {
   hadad: { name: 'Hadad y otros, 2019: virus', url: pmc('PMC6784094') },
   gwinn: { name: 'Gwinn y otros, 2023: moho y toxinas', url: pmc('PMC10620813') },
   gwe: { name: 'GrowWeedEasy (divulgación)', url: 'https://www.growweedeasy.com' },
+  gwepre: { name: 'GrowWeedEasy: cómo se ven las primeras flores (divulgación)', url: 'https://www.growweedeasy.com/preflowers' },
   sensi: { name: 'Sensi Seeds (divulgación)', url: 'https://sensiseeds.com/en/blog/cannabis-heat-stress-how-to-avoid-and-treat-it' },
 };

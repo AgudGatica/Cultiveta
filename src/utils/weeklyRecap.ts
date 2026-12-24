@@ -46,6 +46,9 @@ export function visibleWeek(now: number, timeZone?: string): WeekRange {
   return { from, to: addDays(from, 6) };
 }
 
+/** El domingo en que sale el resumen de la semana en curso, según la que se está mostrando. */
+export const nextRecapDay = (visible: WeekRange): string => addDays(visible.to, 8);
+
 export const inWeek = (date: string | undefined, week: WeekRange): boolean => {
   const day = (date || '').slice(0, 10);
   return day >= week.from && day <= week.to;

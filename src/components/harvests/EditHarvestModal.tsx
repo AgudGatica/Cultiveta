@@ -16,6 +16,7 @@ import { Harvest } from '../../types';
 import { harvestService } from '../../services/harvestService';
 import { getLocalTodayDateOnly } from '../../utils/growthStageUtils';
 import { dec } from '../../utils/formatNumber';
+import { DecimalInput } from '../common/DecimalInput';
 
 interface EditHarvestModalProps {
   isOpen: boolean;
@@ -203,14 +204,12 @@ export const EditHarvestModal: React.FC<EditHarvestModalProps> = ({
                   <span className="text-[11px] text-ok-ink font-normal">Obligatorio</span>
                 </label>
                 <div className="relative">
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="0.1"
+                  <DecimalInput
+                    min={0.1}
                     required
                     value={finalDryWeightGrams}
-                    onChange={(e) => setFinalDryWeightGrams(e.target.value === '' ? '' : Number(e.target.value))}
-                    placeholder="Ej. 125.5"
+                    onValue={setFinalDryWeightGrams}
+                    placeholder="Ej. 125,5"
                     className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-line hover:border-line focus:border-ok-line focus:ring-1 focus:ring-ok text-ink text-base font-bold outline-none transition-all pl-3.5 pr-10"
                   />
                   <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-ink-muted">
@@ -227,12 +226,10 @@ export const EditHarvestModal: React.FC<EditHarvestModalProps> = ({
                   <span className="text-[11px] text-ink-muted font-normal">Opcional</span>
                 </label>
                 <div className="relative">
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="0"
+                  <DecimalInput
+                    min={0}
                     value={wetWeightGrams}
-                    onChange={(e) => setWetWeightGrams(e.target.value === '' ? '' : Number(e.target.value))}
+                    onValue={setWetWeightGrams}
                     placeholder="Ej. 550"
                     className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-line hover:border-line focus:border-ok-line focus:ring-1 focus:ring-ok text-ink text-base font-bold outline-none transition-all pl-3.5 pr-10"
                   />

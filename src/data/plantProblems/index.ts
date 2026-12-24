@@ -16,6 +16,12 @@ const byId = new Map(PLANT_PROBLEMS.map((p) => [p.id, p]));
 
 export const plantProblem = (id: string): PlantProblem | undefined => byId.get(id);
 
+/**
+ * Los que puede elegir la IA en «¿Qué le pasa?». Que sea hembra, o que todavía no se vea, solo se contesta en «¿Es macho o
+ * hembra?», y «nada malo» lo pone la app.
+ */
+export const DIAGNOSABLE = PLANT_PROBLEMS.filter((p) => !['hembra', 'sexo-no-se-ve', 'nada-malo'].includes(p.id));
+
 export const GROUP_LABEL: Record<ProblemGroup, string> = {
   carencia: 'Le falta algo',
   exceso: 'Le sobra algo',

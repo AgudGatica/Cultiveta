@@ -12,3 +12,19 @@ export function dayMonth(iso: string): string {
   const [, month, day] = iso.slice(0, 10).split('-');
   return `${Number(day)}/${Number(month)}`;
 }
+
+/**
+ * El número que se escribió, con coma o con punto: "1,4" y "1.4" son 1,4; "1.400,5" es 1400,5. Si todavía no es un
+ * número (vacío, o solo la coma): ''.
+ */
+export function parseDecimal(text: string): number | '' {
+  const t = text.replace(/[^\d.,-]/g, '').replace(/([.,])\1+/g, '$1');
+  // el último separador es el decimal; si se repite, separa miles
+  const at = Math.max(t.lastIndexOf(','), t.lastIndexOf('.'));
+  const thousands = at >= 0 && t.indexOf(t[at]) < at;
+  if (thousands && !/^-?\d{1,3}([.,]\d{3})+$/.test(t)) return '';
+  const whole = (at < 0 || thousands ? t : t.slice(0, at)).replace(/[.,]/g, '');
+  const text10 = at < 0 || thousands ? whole : `${whole}.${t.slice(at + 1)}`;
+  const n = /\d/.test(text10) ? Number(text10) : NaN;
+  return Number.isFinite(n) ? n : '';
+}

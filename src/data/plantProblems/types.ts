@@ -14,6 +14,8 @@ export interface LeafLook {
   tone?: 'sana' | 'palida' | 'oscura' | 'apagada' | 'limon';
   shape?: 'normal' | 'garra' | 'taco' | 'caida' | 'retorcida' | 'angosta';
   marks?: LeafMark[];
+  /** Lo de las flores no se ve en la hoja: se dibuja un nudo, con bolitas, con pelitos, con las dos cosas, con semillas o pelado. */
+  node?: 'macho' | 'hembra' | 'hermafrodita' | 'semillas' | 'pelado';
 }
 
 export type LeafMark =
@@ -60,6 +62,11 @@ export interface PlantProblem {
   startsText: string;
   /** Las señas, de la más clara a la menos. */
   signs: string[];
+  /**
+   * Qué tiene que verse en la foto para poder afirmarlo. Los que no lo tienen (carencias, excesos, riego…) nunca se aseguran
+   * con una foto: la misma hoja amarilla puede ser por varias cosas.
+   */
+  proof?: string;
   /** Cómo sigue si no se hace nada. */
   progress: string;
   causes: string[];
@@ -68,6 +75,8 @@ export interface PlantProblem {
   /** Cómo salir de la duda. */
   confirm: string[];
   steps: ProblemStep[];
+  /** Qué hacer mientras no es seguro, si los pasos no van hasta saberlo (cortar la planta no tiene vuelta atrás). */
+  ifUnsure?: ProblemStep[];
   avoid: string[];
   /** Qué se puede esperar después de hacer los pasos. */
   expect: string;

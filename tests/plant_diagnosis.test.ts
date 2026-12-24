@@ -4,9 +4,10 @@
  * El diagnóstico por foto sin la IA: qué dicen los registros (plantSignals), qué se le manda y cómo se revisa lo que
  * contesta (src/server/diagnosis) y cómo se arma el resultado (plantDiagnosis).
  */
-import { diagnosisParts, diagnosisPrompt, parseDiagnosis, problemTable, referenceSheets } from '../src/server/diagnosis/diagnosisService';
-import { PLANT_PROBLEMS, plantProblem } from '../src/data/plantProblems';
-import { buildDiagnosis, diagnosisForChat, diagnosisHeadline, refineCertainty, type DiagnosisAnswer, type SavedDiagnosis } from '../src/utils/plantDiagnosis';
+import { diagnosisParts, diagnosisPrompt, parseDiagnosis, problemTable, readSex, referenceSheets } from '../src/server/diagnosis/diagnosisService';
+import { DIAGNOSABLE, plantProblem } from '../src/data/plantProblems';
+import { notAPlant } from '../src/components/ai/diagnosis/notAPlant';
+import { buildDiagnosis, certaintyOf, diagnosisForChat, inBrief, type DiagnosisAnswer, type PossibleProblem, type SavedDiagnosis } from '../src/utils/plantDiagnosis';
 import { answersForPrompt, looseSignals, pastForPrompt, plantSignals, signalsForPrompt, type PlantAnswers, type PlantSignals } from '../src/utils/plantSignals';
 import { addDays, getLocalTodayDateOnly } from '../src/utils/growthStageUtils';
 import type { AIPhotoAnalysis, Cultivation, EnvironmentRecord, Watering } from '../src/types';
@@ -179,14 +180,17 @@ console.log('🤖 El pedido y la respuesta de la IA');
 const image = { inlineData: { mimeType: 'image/jpeg', data: 'AAAA' } };
 const request = { photos: [{ view: 'hoja' as const, image }, { view: 'planta' as const, image }], records: '- pH del agua: 5,3 (bajo).', told: '- Lo ve en: abajo', question: '¿La sigo regando?' };
 
-check('17. primero van sus fotos, después las 6 láminas y al final el texto con la tabla completa', () => {
+check('17. primero van sus fotos, después las 7 láminas y al final el texto con la tabla completa', () => {
   const parts = diagnosisParts(request, referenceSheets());
-  equal(parts.length, 2 * 2 + 1 + 6 + 1);
+  equal(parts.length, 2 * 2 + 1 + 7 + 1);
   ok('text' in parts[0] && /FOTO 1 DE SU PLANTA \(una hoja de cerca\)/.test(parts[0].text), 'la primera');
   const last = parts[parts.length - 1] as { text: string };
   ok(last.text.includes('5,3') && last.text.includes('¿La sigo regando?') && last.text.includes('abajo'), 'falta el contexto');
-  for (const p of PLANT_PROBLEMS) ok(last.text.includes(`\n${p.id} | `), `falta ${p.id}`);
-  ok(problemTable().length < 24_000, `la tabla creció a ${problemTable().length} letras`);
+  for (const p of DIAGNOSABLE) ok(last.text.includes(`\n${p.id} | `), `falta ${p.id}`);
+  ok(problemTable().length < 32_000, `la tabla creció a ${problemTable().length} letras`);
+  const rows = (seed: number) => problemTable(seed).split('\n');
+  ok(rows(1).join() !== rows(2).join(), 'siempre en el mismo orden: la IA se inclina por los primeros');
+  equal(rows(1).sort(), rows(2).sort(), 'al mezclar se pierde alguno');
 });
 
 check('18. sin láminas no las nombra, y sin pregunta no pide respuesta', () => {
@@ -195,23 +199,26 @@ check('18. sin láminas no las nombra, y sin pregunta no pide respuesta', () => 
 });
 
 const answer = (extra: object = {}) => JSON.stringify({
-  esPlanta: true, calidad: 'buena', consejoFoto: null, resumen: 'Hojas de abajo amarillas con las venas verdes.',
+  queEs: 'una planta de cannabis', tipo: 'planta', calidad: 'buena', consejoFoto: null, resumen: 'Hojas de abajo amarillas con las venas verdes.',
   veo: [{ que: 'Amarillo entre las venas', foto: 1, caja: [200, 300, 600, 700] }],
-  posibles: [{ id: 'falta-magnesio', certeza: 'alta', porque: 'Venas verdes en hojas viejas.', noCierra: null }],
+  posibles: [{ id: 'falta-magnesio', seguro: false, prueba: null, porque: 'Venas verdes en hojas viejas.', noCierra: null }],
   enTuCaso: 'Con el pH en 5,3 se traba.', respuesta: null, falta: [], ...extra,
 });
 
 check('19. lee la respuesta: el recuadro pasa a 0–1 y lo vacío no queda', () => {
   const d = parseDiagnosis(answer(), 1);
   equal(d.seen, [{ text: 'Amarillo entre las venas', photo: 0, box: { x: 0.3, y: 0.2, w: 0.4, h: 0.4 } }]);
-  equal(d.possible, [{ id: 'falta-magnesio', certainty: 'alta', why: 'Venas verdes en hojas viejas.' }]);
+  equal(d.possible, [{ id: 'falta-magnesio', certainty: 'baja', why: 'Venas verdes en hojas viejas.' }]);
   ok(!('photoTip' in d) && !('reply' in d), 'quedaron campos vacíos');
 });
 
 check('20. perdona ids mal escritos, descarta los inventados y los repetidos', () => {
   const d = parseDiagnosis(answer({ posibles: [{ id: 'Falta de Hierro' }, { id: 'falta_magnesio' }, { id: 'falta-magnesio' }, { id: 'cosa-rara' }, { id: 'ARANUELA' }, { id: 'trips' }] }), 1);
   equal(d.possible.map((p) => p.id), ['falta-hierro', 'falta-magnesio', 'aranuela']);
-  equal(d.possible[0].certainty, 'media');
+  equal(d.possible[0].certainty, 'baja', 'sin decir que es seguro, no lo es');
+  // los rótulos de la lámina de flores también valen como nombre
+  const label = (id: string) => parseDiagnosis(answer({ posibles: [{ id }] }), 1).possible.map((p) => p.id);
+  equal([label('semillas (es hembra)'), label('Semillas en el cogollo')], [['semillas'], ['semillas']]);
 });
 
 check('21. un recuadro que ocupa toda la foto, al revés o con letras no se dibuja', () => {
@@ -226,9 +233,13 @@ check('22. los textos largos se cortan en una palabra entera', () => {
   ok(d.yourCase!.length <= 220, 'el caso');
 });
 
-check('23. sana primero: no muestra además un problema muy probable; y sana no va de segunda', () => {
-  equal(parseDiagnosis(answer({ posibles: [{ id: 'sana', certeza: 'alta' }, { id: 'falta-magnesio', certeza: 'alta' }, { id: 'trips', certeza: 'baja' }] }), 1).possible.map((p) => p.id), ['sana', 'trips']);
-  equal(parseDiagnosis(answer({ posibles: [{ id: 'trips', certeza: 'media' }, { id: 'sana', certeza: 'baja' }] }), 1).possible.map((p) => p.id), ['trips']);
+check('23. con luz de color la foto no es buena, y dice cómo sacarla', () => {
+  const violet = parseDiagnosis(answer({ mirada: { luz: 'violeta' } }), 1);
+  equal([violet.quality, violet.missing.length], ['regular', 1]);
+  ok(/luz blanca/.test(violet.photoTip!), violet.photoTip!);
+  const own = parseDiagnosis(answer({ calidad: 'regular', consejoFoto: 'Acercate más.', falta: ['Otra hoja.'] }), 1);
+  equal([own.photoTip, own.missing], ['Acercate más.', ['Otra hoja.']], 'manda lo que dijo la IA');
+  equal(parseDiagnosis(answer({ mirada: { luz: 'blanca' } }), 1).quality, 'buena');
 });
 
 check('24. sin problemas elegidos, sin JSON o sin nada visto da error; una foto mala o sin planta, no', () => {
@@ -236,7 +247,9 @@ check('24. sin problemas elegidos, sin JSON o sin nada visto da error; una foto 
   throws(() => parseDiagnosis('cualquier cosa', 1), 'sin JSON');
   throws(() => parseDiagnosis(answer({ resumen: '', veo: [] }), 1), 'sin nada visto');
   equal(parseDiagnosis(answer({ posibles: [], calidad: 'mala' }), 1).possible, []);
-  equal(parseDiagnosis(answer({ posibles: [], esPlanta: false, resumen: 'Un gato.' }), 1).isPlant, false);
+  equal(parseDiagnosis(answer({ posibles: [], tipo: 'maceta' }), 1).quality, 'mala', 'una maceta sola');
+  const cat = parseDiagnosis(answer({ posibles: [], tipo: 'animal', queEs: 'un gato negro' }), 1);
+  equal([cat.isPlant, cat.instead, cat.possible], [false, { kind: 'animal', name: 'un gato negro' }, []]);
 });
 
 console.log('🩺 El resultado');
@@ -250,24 +263,39 @@ check('25. un dato que contradice baja la certeza y puede cambiar el orden', () 
   ok(d.options[1].against.some((x) => x.id === 'riego') && d.options[0].supports.length >= 2, 'no muestra por qué');
 });
 
-check('26. los registros no desmienten un bicho o un hongo que se ve', () => {
-  equal(refineCertainty(plantProblem('aranuela')!, 'alta', 0, 3), 'alta');
-  equal(refineCertainty(plantProblem('falta-hierro')!, 'alta', 0, 1), 'media');
-  equal(refineCertainty(plantProblem('falta-hierro')!, 'baja', 2, 0), 'media');
-  equal(refineCertainty(plantProblem('falta-hierro')!, 'baja', 0, 2), 'baja');
+check('26. afirma solo si es algo que se ve en una foto y la IA cuenta dónde; una carencia, nunca', () => {
+  const says = (id: string, said: Partial<PossibleProblem>, supports = 0, against = 0) => certaintyOf(plantProblem(id)!, { id, certainty: 'baja', why: '', ...said }, supports, against);
+  const sure = { certainty: 'alta' as const, proof: 'Telarañas finas entre las hojas.' };
+  equal(says('aranuela', sure, 0, 3), 'alta', 'los registros no desmienten un bicho que se ve');
+  equal(says('aranuela', { certainty: 'alta' }), 'baja', 'sin contar dónde lo ve');
+  equal(says('aranuela', { ...sure, doubt: 'No se ven bichos.' }), 'baja', 'con algo que no cierra');
+  equal([says('falta-magnesio', sure), says('falta-magnesio', sure, 2), says('falta-magnesio', sure, 2, 1)], ['baja', 'media', 'baja']);
+  equal(says('sana', {}), 'alta');
+  const blurry = (id: string, supports = 0) => certaintyOf(plantProblem(id)!, { id, why: '', ...sure }, supports, 0, 'regular');
+  equal([blurry('aranuela'), blurry('aranuela', 1), blurry('sana')], ['baja', 'media', 'baja'], 'con una foto regular');
 });
 
-check('27. cada caso tiene su clase y su título', () => {
+check('27. cada caso tiene su clase, y si no es seguro nombra todas las posibilidades', () => {
   const s = read(crop());
   const kind = (possible: DiagnosisAnswer['possible'], extra: Partial<DiagnosisAnswer> = {}) => {
     const d = buildDiagnosis(base(possible, extra), s);
-    return [d.kind, diagnosisHeadline(d)];
+    return [d.kind, inBrief(d)];
   };
-  equal(kind([{ id: 'falta-magnesio', certainty: 'alta', why: '' }]), ['problema', 'Muy probable: Falta de magnesio']);
-  equal(kind([{ id: 'sana', certainty: 'alta', why: '' }]), ['sana', 'Está sana']);
-  equal(kind([{ id: 'violeta-natural', certainty: 'media', why: '' }]), ['normal', 'Violeta de su genética']);
-  equal(kind([], { quality: 'mala' }), ['foto-mala', 'La foto no alcanzó']);
-  equal(kind([], { isPlant: false }), ['sin-planta', 'No se ve una planta']);
+  const maybe = (id: string): PossibleProblem => ({ id, certainty: 'baja', why: '' });
+  const clear = (id: string): PossibleProblem => ({ id, certainty: 'alta', why: '', proof: 'Se ve en la foto.' });
+  equal(kind([clear('falta-magnesio'), maybe('falta-hierro')]), ['varios', 'Puede ser falta de magnesio o falta de hierro']);
+  equal(kind([clear('macho')]), ['problema', 'Macho']);
+  equal(kind([maybe('macho'), maybe('hembra')]), ['varios', 'Puede ser macho o hembra']);
+  equal(kind([clear('sexo-no-se-ve')]), ['normal', 'Todavía no se ve']);
+  equal(kind([maybe('sana')]), ['sana', 'Se ve sana']);
+  equal(kind([maybe('sana')], { quality: 'regular' }), ['sana', 'Nada raro a la vista']);
+  equal(kind([maybe('aranuela'), maybe('sana')]), ['varios', 'Puede ser arañuela roja o nada malo']);
+  equal(kind([maybe('sana'), maybe('botrytis')]), ['varios', 'Puede ser nada malo o moho en el cogollo']);
+  equal(buildDiagnosis(base([maybe('sana'), clear('minador')]), s).options.map((o) => o.problem.id), ['minador'], 'si algo se ve claro, ya no es «nada malo»');
+  equal(kind([clear('semillas')]), ['problema', 'Semillas en el cogollo']);
+  equal(kind([], { quality: 'mala' }), ['foto-mala', '']);
+  equal(kind([], { isPlant: false }), ['sin-planta', '']);
+  ok(/No la cortes/.test(buildDiagnosis(base([maybe('macho')]), s).options[0].steps[0].title), 'manda a sacar una planta sin estar seguro');
 });
 
 check('28. los pasos son los de su forma de cultivar', () => {
@@ -290,19 +318,47 @@ check('30. lo que contó viaja en palabras', () => {
 
 check('31. sabe lo que ya le dijo de esa planta, y si no era eso', () => {
   const today = getLocalTodayDateOnly();
-  const past = (cropId: string, cause: string, days: number, feedback?: 'si' | 'no') =>
-    ({ id: cause, cultivationId: cropId, date: addDays(today, -days), createdAt: addDays(today, -days), possibleCauses: cause ? [cause] : [], diagnosis: { feedback } }) as unknown as AIPhotoAnalysis;
-  const text = pastForPrompt([past('c1', 'Trips', 12, 'no'), past('c1', 'Falta de magnesio', 1, 'si'), past('c2', 'Oídio', 1), past('c1', 'Calor', 60), past('c1', '', 2)], 'c1');
-  equal(text.split('\n'), ['- Hace 1 día le dijiste que tenía: Falta de magnesio (dijo que acertaste).', '- Hace 12 días le dijiste que tenía: Trips (dijo que NO era eso).']);
-  equal(pastForPrompt([past('', 'Trips', 1)], ''), '');
+  const past = (cropId: string, id: string, days: number, extra: Partial<SavedDiagnosis> = {}) =>
+    ({ id, cultivationId: cropId, date: addDays(today, -days), createdAt: addDays(today, -days), possibleCauses: [id], diagnosis: { version: 1, answers: {}, photos: [], signals: read(crop()), answer: base([{ id, certainty: 'baja', why: '' }]), ...extra } }) as unknown as AIPhotoAnalysis;
+  const lines = pastForPrompt([past('c1', 'trips', 12, { feedback: 'no' }), past('c1', 'falta-magnesio', 1, { feedback: 'si' }), past('c2', 'oidio', 1), past('c1', 'calor', 60)], 'c1').split('\n');
+  equal(lines.length, 2, lines.join(' / '));
+  ok(/Hace 1 día .*«Puede ser falta de magnesio» \(dijo que acertaste\)/.test(lines[0]) && /Hace 12 días .*trips.* \(dijo que NO era eso\)/i.test(lines[1]), lines.join(' / '));
+  equal(pastForPrompt([past('', 'trips', 1)], ''), '');
 });
 
 check('32. contado en un mensaje para seguir en el chat', () => {
   const saved = (possible: DiagnosisAnswer['possible'], extra: Partial<DiagnosisAnswer> = {}): SavedDiagnosis => ({ version: 1, answer: base(possible, extra), signals: read(crop()), answers: {}, cropName: 'Haze', photos: [] });
-  const text = diagnosisForChat(saved([{ id: 'falta-magnesio', certainty: 'alta', why: 'Se ve entre las venas.' }, { id: 'falta-hierro', certainty: 'baja', why: '' }]));
-  ok(text.includes('**Haze**') && text.includes('**Falta de magnesio** (muy probable): Se ve entre las venas.') && text.includes('También podría ser falta de hierro') && text.includes('1. '), text);
+  const text = diagnosisForChat(saved([{ id: 'falta-magnesio', certainty: 'alta', why: 'Se ve entre las venas.' }, { id: 'falta-hierro', certainty: 'baja', why: 'También las deja verdes.' }]));
+  ok(text.includes('**Haze**') && /- \*\*Falta de magnesio\*\*.*: Se ve entre las venas\./.test(text) && /- \*\*Falta de hierro\*\*/.test(text) && text.includes('Para salir de la duda') && !/se ve claro|muy probable/i.test(text), text);
+  ok(diagnosisForChat(saved([{ id: 'macho', certainty: 'alta', why: '', proof: 'Racimos de bolitas.' }])).includes('se ve claro: Racimos de bolitas.'), 'lo seguro');
   ok(diagnosisForChat(saved([{ id: 'sana', certainty: 'alta', why: '' }])).includes('**sana**'), 'sana');
+  const dim = diagnosisForChat(saved([{ id: 'sana', certainty: 'baja', why: '' }], { quality: 'regular', photoTip: 'Sacala de día.' }));
+  ok(!dim.includes('**sana**') && /nada raro/.test(dim) && dim.includes('Sacala de día.'), dim);
   ok(diagnosisForChat(saved([], { quality: 'mala' })).includes('no llegué a ver'), 'foto mala');
+});
+
+check('33. si no es una planta de cannabis, cada cosa tiene su respuesta', () => {
+  for (const kind of ['otra-planta', 'comida', 'animal', 'persona', 'armado', 'objeto', 'nada'] as const) {
+    const { instead } = parseDiagnosis(answer({ posibles: [], tipo: kind, queEs: 'algo' }), 1);
+    const { title, text } = notAPlant(instead);
+    ok(instead?.kind === kind && title && text.length > 20 && text.length < 190, `${kind}: ${title} / ${text}`);
+  }
+});
+
+check('34. macho o hembra: seguro solo si las flores que cuenta coinciden con lo que concluye', () => {
+  const sex = (es: string, bolitas: string, pelitos: string, seguro = true) => readSex({ es, bolitas, pelitos, seguro });
+  ok(sex('macho', 'racimo de bolitas lisas', 'no')!.proof && sex('hembra', 'no', 'dos pelitos blancos')!.proof && sex('hermafrodita', 'bolitas', 'pelitos blancos')!.proof, 'lo que coincide');
+  ok(!sex('macho', 'una bolita', 'pelitos blancos')!.proof && !sex('hembra', 'no', 'ninguno')!.proof && !sex('macho', 'una bolita', 'no', false)!.proof, 'lo que no');
+  equal(readSex({ es: 'no se ve' }), null);
+  ok(!readSex({ es: 'macho', bolitas: 'racimo de bolitas lisas', pelitos: null, seguro: true }, 'regular')!.proof, 'con una foto regular');
+});
+
+check('35. un macho claro va primero aunque pregunten por otra cosa; uno dudoso, al final', () => {
+  const ids = (seguro: boolean) => parseDiagnosis(answer({ sexo: { bolitas: 'Racimos de bolitas lisas', pelitos: 'no', es: 'macho', seguro } }), 1).possible.map((p) => [p.id, p.certainty]);
+  equal(ids(true), [['macho', 'alta'], ['falta-magnesio', 'baja']]);
+  equal(ids(false), [['falta-magnesio', 'baja'], ['macho', 'baja']]);
+  const alone = parseDiagnosis(answer({ posibles: [{ id: 'sana' }], sexo: { bolitas: 'Una bolita', es: 'macho', seguro: false } }), 1);
+  equal(alone.possible.map((p) => p.id), ['macho', 'hembra'], 'si lo demás está bien, la duda es macho o hembra');
 });
 
 console.log(`\nResultado: ${passed} bien, ${failed} mal`);

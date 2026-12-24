@@ -16,6 +16,7 @@ import { cleanFirestoreData } from '../utils/firestoreUtils';
 import { localStore } from './localStore';
 import { subscribeCollection } from './dataSyncHelper';
 import { cloudWrite } from './cloudWrite';
+import { withEcInMs } from '../utils/readings';
 
 export const wateringService = {
   subscribeWaterings(userId: string, callback: (waterings: Watering[]) => void): Unsubscribe {
@@ -23,14 +24,15 @@ export const wateringService = {
       collectionName: 'waterings',
       userId,
       sortFn: (a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime(),
-      callback,
+      callback: (list) => callback(list.map(withEcInMs)),
     });
   },
 
   async getWateringsByCultivation(cultivationId: string, userId?: string): Promise<Watering[]> {
     const targetUserId = userId || (typeof window !== 'undefined' ? localStorage.getItem('cultiveta_last_user_id') || 'default_user' : 'default_user');
     const local = localStore.getItems<Watering>('waterings', targetUserId)
-      .filter((w) => w.cultivationId === cultivationId);
+      .filter((w) => w.cultivationId === cultivationId)
+      .map(withEcInMs);
 
     try {
       const q = query(
@@ -40,7 +42,7 @@ export const wateringService = {
       );
       const snap = await getDocs(q);
       const cloud = snap.docs
-        .map((d) => ({ id: d.id, ...d.data() } as Watering));
+        .map((d) => withEcInMs({ id: d.id, ...d.data() } as Watering));
 
       if (cloud.length > 0) {
         const mergedMap = new Map<string, Watering>();

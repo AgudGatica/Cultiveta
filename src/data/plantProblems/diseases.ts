@@ -11,6 +11,7 @@ export const DISEASES: PlantProblem[] = [
     starts: ['abajo', 'medio'],
     startsText: 'Arriba de las hojas, donde corre poco aire',
     signs: ['Manchas de polvo blanco que salen con el dedo', 'Empieza en circulitos y se juntan', 'También en tallos y hojitas del cogollo'],
+    proof: 'Manchas de polvo blanco y opaco sobre la hoja. No alcanza con resina, gotas secas ni un reflejo.',
     progress: 'En pocos días cubre hojas enteras, que se ponen amarillas, y pasa a las plantas vecinas.',
     causes: ['Humedad alta y poco aire', 'Plantas muy juntas', 'Noches frescas después de días cálidos'],
     lookAlikes: [
@@ -43,6 +44,7 @@ export const DISEASES: PlantProblem[] = [
     starts: ['cogollo'],
     startsText: 'En el corazón de los cogollos más gordos',
     signs: ['Una hojita del cogollo se seca de golpe y sale sola', 'Al abrirlo, marrón y con pelusa gris o blanca', 'El cogollo se deshace', 'En las hojas, punta marrón que avanza'],
+    proof: 'Pelusa gris, o una parte del cogollo podrida, marrón y blanda. Los pelos marrones no alcanzan.',
     progress: 'Con humedad, en dos o tres días pierde el cogollo entero y contagia a los de al lado.',
     causes: ['Humedad de más de 60 % en flora', 'Cogollos muy densos y poco aire', 'Lluvia o rocío', 'Heridas de orugas'],
     lookAlikes: [
@@ -75,6 +77,7 @@ export const DISEASES: PlantProblem[] = [
     starts: ['raiz', 'toda'],
     startsText: 'En la raíz; arriba se ve toda la planta decaída',
     signs: ['Se marchita con la tierra mojada', 'Raíces marrones y blandas, con olor feo', 'Amarilla y frenada', 'La base del tallo se pone marrón'],
+    proof: 'Las raíces a la vista, marrones y deshechas.',
     progress: 'Se seca de golpe, a veces en pocos días.',
     causes: ['Tierra siempre empapada', 'Tanque tibio o con poco aire', 'Sustrato o herramientas contaminados'],
     lookAlikes: [
@@ -109,6 +112,7 @@ export const DISEASES: PlantProblem[] = [
     starts: ['tallo', 'raiz'],
     startsText: 'En el tallito, justo donde toca la tierra',
     signs: ['Tallito afinado, marrón y como mojado en la base', 'Se dobla y cae de un día para el otro', 'Suele pasar en varias a la vez'],
+    proof: 'El tallito afinado y oscuro al ras de la tierra, con la plantita caída.',
     progress: 'La que cayó casi nunca se salva, y contagia a las de al lado.',
     causes: ['Tierra empapada', 'Tapa puesta sin ventilar', 'Tierra de jardín o macetas sucias'],
     lookAlikes: [

@@ -4,6 +4,7 @@ import { Cultivation, EnvironmentRecord } from '../../types';
 import { environmentService } from '../../services/environmentService';
 import { getLocalTodayDateOnly } from '../../utils/growthStageUtils';
 import { dec } from '../../utils/formatNumber';
+import { DecimalInput } from '../common/DecimalInput';
 
 interface EnvironmentModalProps {
   isOpen: boolean;
@@ -289,14 +290,14 @@ export const EnvironmentModal: React.FC<EnvironmentModalProps> = ({
               <div>
                 <label className="block text-xs font-bold text-ink mb-1">Temperatura (°C) *</label>
                 <div className="relative">
-                  <input
+                  <DecimalInput
                     id="env-temp-input"
-                    type="number"
-                    step="0.1"
+                    // al aire libre puede ser bajo cero, y el teclado de números del iPhone no trae el «-»
+                    inputMode={selectedCultivation?.type === 'Outdoor' ? 'text' : 'decimal'}
                     required
-                    placeholder="ej. 24.5"
+                    placeholder="ej. 24,5"
                     value={temperatureC}
-                    onChange={(e) => setTemperatureC(e.target.value === '' ? '' : parseFloat(e.target.value))}
+                    onValue={setTemperatureC}
                     className="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-line font-black text-base text-ink focus:outline-hidden focus:border-coral focus:ring-1 focus:ring-coral/30 pr-8"
                   />
                   <span className="absolute right-3 top-2.5 text-xs font-bold text-error">°C</span>
@@ -306,16 +307,14 @@ export const EnvironmentModal: React.FC<EnvironmentModalProps> = ({
               <div>
                 <label className="block text-xs font-bold text-ink mb-1">Humedad (% HR) *</label>
                 <div className="relative">
-                  <input
+                  <DecimalInput
                     id="env-humidity-input"
-                    type="number"
-                    step="1"
-                    min="0"
-                    max="100"
+                    min={0}
+                    max={100}
                     required
                     placeholder="ej. 55"
                     value={humidityPct}
-                    onChange={(e) => setHumidityPct(e.target.value === '' ? '' : parseFloat(e.target.value))}
+                    onValue={setHumidityPct}
                     className="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-line font-black text-base text-ink focus:outline-hidden focus:border-brand focus:ring-1 focus:ring-brand/30 pr-8"
                   />
                   <span className="absolute right-3 top-2.5 text-xs font-bold text-brand">%</span>
@@ -357,13 +356,11 @@ export const EnvironmentModal: React.FC<EnvironmentModalProps> = ({
                 <div className="grid grid-cols-3 gap-2.5">
                   <div>
                     <label className="block text-xs font-semibold text-ink-muted mb-1">Temp foliar (°C)</label>
-                    <input
+                    <DecimalInput
                       id="env-leaf-temp-input"
-                      type="number"
-                      step="0.1"
-                      placeholder="ej. 22.8"
+                      placeholder="ej. 22,8"
                       value={leafTempC}
-                      onChange={(e) => setLeafTempC(e.target.value === '' ? '' : parseFloat(e.target.value))}
+                      onValue={setLeafTempC}
                       className="w-full px-3 py-1.5 rounded-xl bg-white border border-line text-xs text-ink focus:outline-hidden focus:border-brand"
                     />
                   </div>

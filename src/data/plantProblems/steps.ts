@@ -26,5 +26,5 @@ export const DRY_STEP: ProblemStep = {
 /** Lo que se puede rociar y lo que no, para los bichos. */
 export const SOAP_STEP: ProblemStep = {
   title: 'Rociá jabón potásico por abajo',
-  detail: 'Con la dosis del envase (suele ser 10 a 20 g por litro), la luz apagada y mojando bien el envés. Repetí a los 5 días: no mata los huevos.',
+  detail: 'Con la dosis del envase (10 a 20 g por litro), la luz apagada y mojando bien. Repetí a los 5 días: no mata los huevos.',
 };

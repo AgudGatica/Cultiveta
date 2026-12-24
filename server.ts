@@ -29,6 +29,7 @@ import { FirestorePushStore, MemoryPushStore, PushError, PushService, vapidKeysF
 import { FirestoreRecapStore, MemoryRecapStore, WeeklyRecapService, pairPrompt, parseComment } from './src/server/recap/weeklyRecapService';
 import { MAX_PAIRS, type WeekRange, type WeekRecords } from './src/utils/weeklyRecap';
 import { MAX_PHOTOS, diagnosisParts, parseDiagnosis, referenceSheets, type DiagnosisRequest } from './src/server/diagnosis/diagnosisService';
+import { parseSex, sexParts } from './src/server/diagnosis/sexService';
 import { addDays } from './src/utils/growthStageUtils';
 import { isCropFinished } from './src/utils/cropCardInfo';
 import { checkStorageAccess } from './src/server/storageCheck';
@@ -596,7 +597,8 @@ Responde estrictamente en formato JSON válido con las siguientes claves:
   }
 });
 
-// El diagnóstico: hasta 3 fotos de la planta, lo que dicen los registros y las láminas de referencia (src/server/diagnosis)
+// El diagnóstico: hasta 3 fotos de la planta, lo que dicen los registros y las láminas de referencia (src/server/diagnosis).
+// Con about: 'sexo' solo se fija si es macho o hembra.
 app.post('/api/ai/diagnose', async (req, res) => {
   const userId = req.userId!;
   const body = req.body || {};
@@ -611,14 +613,16 @@ app.post('/api/ai/diagnose', async (req, res) => {
     }
     if (!photos.length) return res.status(400).json({ error: 'No se pudo abrir la foto. Probá elegirla de nuevo.' });
 
+    const aboutSex = body.about === 'sexo';
     const request: DiagnosisRequest = { photos, records: String(body.records || ''), told: String(body.told || ''), question: String(body.question || '').trim() };
     const response = await getAIClient().models.generateContent({
       model: 'gemini-3.8-flash',
-      contents: [{ role: 'user', parts: diagnosisParts(request, referenceSheets()) }],
+      // la última lámina es la de las flores
+      contents: [{ role: 'user', parts: aboutSex ? sexParts(photos, referenceSheets().slice(-1)) : diagnosisParts(request, referenceSheets()) }],
       config: { responseMimeType: 'application/json', temperature: 0.2, abortSignal: AbortSignal.timeout(75_000) },
     });
     try {
-      res.json(parseDiagnosis(response.text || '', photos.length));
+      res.json((aboutSex ? parseSex : parseDiagnosis)(response.text || '', photos.length));
     } catch (parseErr) {
       return sendServerError(res, 502, 'No me quedó claro qué se ve en la foto. Probá de nuevo o con otra más cerca.', parseErr, 'ai/diagnose');
     }

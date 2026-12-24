@@ -8,6 +8,8 @@ import { checkReading, feedTargetFor, num, type FeedRange } from '../../utils/fe
 import { growMethodOf } from '../../utils/growMethod';
 import { FeedTableDetails } from '../cultivations/FeedTable';
 import { dec } from '../../utils/formatNumber';
+import { EC_RUNOFF_MAX, ecInMs, ecProblem, phProblem } from '../../utils/readings';
+import { DecimalInput } from '../common/DecimalInput';
 
 interface WateringModalProps {
   isOpen: boolean;
@@ -26,13 +28,28 @@ interface WateringModalProps {
   waterings?: Watering[];
 }
 
-/** Debajo de pH o EC: si lo medido está en el rango recomendado. */
-const ReadingHint: React.FC<{ id: string; value: number | ''; range: FeedRange }> = ({ id, value, range }) => {
-  if (value === '' || !Number.isFinite(value)) return null;
-  const c = checkReading(Number(value), range);
+interface ReadingHintProps {
+  id: string;
+  /** Lo que se escribió. */
+  value: number | '';
+  /** Lo recomendado, si corresponde compararlo. */
+  range?: FeedRange | null;
+  problem?: string | null;
+  /** Es una EC: si se escribió 1400, dice que es 1,4. */
+  ec?: boolean;
+}
+
+/** Debajo de lo que se midió: cómo se entendió y si está en el rango recomendado. Espera a que se termine de escribir. */
+const ReadingHint: React.FC<ReadingHintProps> = ({ id, value, range, problem, ec }) => {
+  if (value === '') return null;
+  const reading = ec ? ecInMs(value) : value;
+  const said = reading !== value ? `${dec(value)} es ${dec(reading, 3)}. ` : '';
+  const c = !problem && range ? checkReading(reading, range) : undefined;
+  const advice = c === 'bien' ? 'Bien, está en el rango.' : c && range ? `${c === 'alto' ? 'Alto' : 'Bajo'}: apuntá a ${num(range.target)}.` : '';
+  if (!problem && !said && !advice) return null;
   return (
-    <p id={id} data-check={c} className={`mt-1 text-xs font-bold ${c === 'bien' ? 'text-ok-ink' : 'text-error'}`}>
-      {c === 'bien' ? 'Bien, está en el rango.' : `${c === 'alto' ? 'Alto' : 'Bajo'}: apuntá a ${num(range.target)}.`}
+    <p key={value} id={id} data-check={c} className={`cultiveta-aviso-calmo mt-1 text-xs font-bold ${c === 'bien' ? 'text-ok-ink' : c || problem ? 'text-error' : 'text-ink-muted'}`}>
+      {problem || said + advice}
     </p>
   );
 };
@@ -59,8 +76,6 @@ const chipClass = (selected: boolean) =>
   `min-h-11 px-3 py-2 rounded-xl border text-sm font-bold transition-all cursor-pointer ${
     selected ? 'bg-brand-deep text-white border-brand-deep' : 'bg-white text-ink border-chip-line hover:bg-surface'
   }`;
-
-const parseNumber = (value: string): number | '' => (value === '' ? '' : parseFloat(value));
 
 /** "Hoy, 19:41", "Ayer, 10:00" o "3 nov, 10:00". */
 export function whenText(date: string, time: string, today: string = getLocalTodayDateOnly()): string {
@@ -129,6 +144,12 @@ export const WateringModal: React.FC<WateringModalProps> = ({
   const [measureAnyway, setMeasureAnyway] = useState(false);
   const [solutionChange, setSolutionChange] = useState(false);
   const showPhEc = !living || measureAnyway;
+  const problems = {
+    ph: showPhEc ? phProblem(phIn) : null,
+    ec: showPhEc ? ecProblem(ecIn) : null,
+    phRunoff: phProblem(phRunoff),
+    ecRunoff: ecProblem(ecRunoff, EC_RUNOFF_MAX),
+  };
 
   useEffect(() => {
     if (cultivationId) {
@@ -201,6 +222,14 @@ export const WateringModal: React.FC<WateringModalProps> = ({
       setError('Indicá cuántos litros regaste.');
       return;
     }
+    const problem = Object.values(problems).find(Boolean);
+    if (problem) {
+      if (problems.phRunoff || problems.ecRunoff) setShowTechnicalDetails(true);
+      setError(problem);
+      // cuando ya se abrió la parte que lo tiene
+      setTimeout(() => document.querySelector<HTMLInputElement>('#watering-modal-box [aria-invalid]')?.focus());
+      return;
+    }
 
     try {
       setLoading(true);
@@ -224,9 +253,9 @@ export const WateringModal: React.FC<WateringModalProps> = ({
         time: time || undefined,
         volumeLiters: vol,
         phIn: phIn !== '' ? Number(phIn) : undefined,
-        ecIn: ecIn !== '' ? Number(ecIn) : undefined,
+        ecIn: ecIn !== '' ? ecInMs(ecIn) : undefined,
         phRunoff: phRunoff !== '' ? Number(phRunoff) : undefined,
-        ecRunoff: ecRunoff !== '' ? Number(ecRunoff) : undefined,
+        ecRunoff: ecRunoff !== '' ? ecInMs(ecRunoff) : undefined,
         drainageLevel: tank ? undefined : drainageLevel,
         runoffVolumeLiters: runoffVolumeLiters !== '' ? Number(runoffVolumeLiters) : undefined,
         potLiftBeforeWatering: tank ? undefined : potLiftBeforeWatering || undefined,
@@ -290,7 +319,7 @@ export const WateringModal: React.FC<WateringModalProps> = ({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-5 max-h-[70vh] overflow-y-auto pr-1" noValidate>
+        <form onSubmit={handleSubmit} className="space-y-5 max-h-[70vh] overflow-y-auto scroll-pb-32 pr-1" noValidate>
           {/* Cultivo */}
           <div>
             <label htmlFor="watering-crop-select" className="block text-sm font-bold text-ink mb-1">
@@ -322,15 +351,12 @@ export const WateringModal: React.FC<WateringModalProps> = ({
                 'Cantidad (litros)'
               )}
             </label>
-            <input
+            <DecimalInput
               id="watering-volume-input"
-              type="number"
-              inputMode="decimal"
-              step="0.1"
-              min={tank ? '0' : '0.1'}
+              min={0}
               required={!tank}
               value={volumeLiters}
-              onChange={(e) => setVolumeLiters(parseNumber(e.target.value))}
+              onValue={setVolumeLiters}
               className={`${fieldClass} font-black`}
             />
           </div>
@@ -490,13 +516,11 @@ export const WateringModal: React.FC<WateringModalProps> = ({
                     <label htmlFor="watering-new-product-dosage" className="block text-xs font-bold text-ink mb-1">
                       ml/L
                     </label>
-                    <input
+                    <DecimalInput
                       id="watering-new-product-dosage"
-                      type="number"
-                      inputMode="decimal"
-                      step="0.1"
+                      min={0}
                       value={newProductDosage}
-                      onChange={(e) => setNewProductDosage(parseNumber(e.target.value))}
+                      onValue={setNewProductDosage}
                       className={fieldClass}
                     />
                   </div>
@@ -549,9 +573,9 @@ export const WateringModal: React.FC<WateringModalProps> = ({
           {showPhEc && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {[
-              { id: 'watering-ph-in-input', label: tank ? 'pH del tanque' : 'pH', value: phIn, set: setPhIn, step: '0.05', min: '3', max: '9' },
-              { id: 'watering-ec-in-input', label: tank ? 'EC del tanque (mS/cm)' : 'EC (mS/cm)', value: ecIn, set: setEcIn, step: '0.05', min: '0', max: '6' },
-              ...(tank ? [{ id: 'watering-tank-temp-input', label: 'Temperatura del agua (°C)', value: waterTempC, set: setWaterTempC, step: '0.5', min: '0', max: '40' }] : []),
+              { id: 'watering-ph-in-input', check: 'watering-ph-check', label: tank ? 'pH del tanque' : 'pH', value: phIn, set: setPhIn, problem: problems.ph, range: feed?.ph },
+              { id: 'watering-ec-in-input', check: 'watering-ec-check', label: tank ? 'EC del tanque' : 'EC', value: ecIn, set: setEcIn, problem: problems.ec, range: usedNutrients || tank ? feed?.ec : null, ec: true },
+              ...(tank ? [{ id: 'watering-tank-temp-input', check: 'watering-temp-check', label: 'Temperatura del agua (°C)', value: waterTempC, set: setWaterTempC, range: { min: 18, max: 22, target: 20 } }] : []),
             ].map((f) => (
               <div key={f.id}>
                 <div className="flex items-center justify-between mb-1">
@@ -560,17 +584,7 @@ export const WateringModal: React.FC<WateringModalProps> = ({
                   </label>
                 </div>
                 <div className="flex items-center gap-2">
-                  <input
-                    id={f.id}
-                    type="number"
-                    inputMode="decimal"
-                    step={f.step}
-                    min={f.min}
-                    max={f.max}
-                    value={f.value}
-                    onChange={(e) => f.set(parseNumber(e.target.value))}
-                    className={fieldClass}
-                  />
+                  <DecimalInput id={f.id} min={0} problem={f.problem} placeholder={f.ec ? '1,4 o 1400' : undefined} value={f.value} onValue={f.set} aria-describedby={f.check} className={fieldClass} />
                   <button
                     type="button"
                     aria-pressed={f.value === ''}
@@ -580,9 +594,7 @@ export const WateringModal: React.FC<WateringModalProps> = ({
                     Sin medir
                   </button>
                 </div>
-                {feed && f.id === 'watering-ph-in-input' && <ReadingHint id="watering-ph-check" value={f.value} range={feed.ph} />}
-                {feed && (usedNutrients || tank) && f.id === 'watering-ec-in-input' && <ReadingHint id="watering-ec-check" value={f.value} range={feed.ec} />}
-                {f.id === 'watering-tank-temp-input' && <ReadingHint id="watering-temp-check" value={f.value} range={{ min: 18, max: 22, target: 20 }} />}
+                <ReadingHint id={f.check} value={f.value} range={f.range} problem={f.problem} ec={f.ec} />
               </div>
             ))}
           </div>
@@ -675,26 +687,19 @@ export const WateringModal: React.FC<WateringModalProps> = ({
             {showTechnicalDetails && (
               <div className="p-4 pt-0 grid grid-cols-1 sm:grid-cols-2 gap-3 animate-in fade-in duration-200">
                 {[
-                  { id: 'watering-runoff-volume-input', label: 'Drenaje medido (L)', value: runoffVolumeLiters, set: setRunoffVolumeLiters, step: '0.05' },
-                  { id: 'watering-ph-runoff-input', label: 'pH del drenaje', value: phRunoff, set: setPhRunoff, step: '0.05' },
-                  { id: 'watering-ec-runoff-input', label: 'EC del drenaje (mS/cm)', value: ecRunoff, set: setEcRunoff, step: '0.05' },
-                  { id: 'watering-temp-input', label: 'Temperatura del agua (°C)', value: waterTempC, set: setWaterTempC, step: '0.5' },
-                  { id: 'watering-moisture-before-input', label: 'Humedad del sustrato antes (%)', value: substrateMoistureBeforePct, set: setSubstrateMoistureBeforePct, step: '1' },
-                  { id: 'watering-moisture-after-input', label: 'Humedad del sustrato después (%)', value: substrateMoistureAfterPct, set: setSubstrateMoistureAfterPct, step: '1' },
+                  { id: 'watering-runoff-volume-input', label: 'Drenaje medido (L)', value: runoffVolumeLiters, set: setRunoffVolumeLiters },
+                  { id: 'watering-ph-runoff-input', label: 'pH del drenaje', value: phRunoff, set: setPhRunoff, problem: problems.phRunoff },
+                  { id: 'watering-ec-runoff-input', label: 'EC del drenaje', value: ecRunoff, set: setEcRunoff, problem: problems.ecRunoff, ec: true },
+                  { id: 'watering-temp-input', label: 'Temperatura del agua (°C)', value: waterTempC, set: setWaterTempC },
+                  { id: 'watering-moisture-before-input', label: 'Humedad del sustrato antes (%)', value: substrateMoistureBeforePct, set: setSubstrateMoistureBeforePct },
+                  { id: 'watering-moisture-after-input', label: 'Humedad del sustrato después (%)', value: substrateMoistureAfterPct, set: setSubstrateMoistureAfterPct },
                 ].map((f) => (
                   <div key={f.id}>
                     <label htmlFor={f.id} className="block text-xs font-bold text-ink mb-1">
                       {f.label}
                     </label>
-                    <input
-                      id={f.id}
-                      type="number"
-                      inputMode="decimal"
-                      step={f.step}
-                      value={f.value}
-                      onChange={(e) => f.set(parseNumber(e.target.value))}
-                      className={`${fieldClass} bg-white`}
-                    />
+                    <DecimalInput id={f.id} min={0} problem={f.problem} placeholder={f.ec ? '1,4 o 1400' : undefined} value={f.value} onValue={f.set} aria-describedby={`${f.id}-check`} className={`${fieldClass} bg-white`} />
+                    <ReadingHint id={`${f.id}-check`} value={f.value} problem={f.problem} ec={f.ec} />
                   </div>
                 ))}
               </div>

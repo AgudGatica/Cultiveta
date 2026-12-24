@@ -14,10 +14,13 @@
  *  9. «Sumar a "Para hoy"»: aparece ahí a la vista, no se repite y a la semana se va solo.
  * 10. Compartir el afiche abre el menú de compartir también en Android.
  * 11. Las tarjetas en pantalla: comentario de la IA, si no responde, y cerrar.
+ * 12. La entrada dice cuándo sale el resumen y cuándo se ve lo de esta semana.
+ * 13. Las pantallas de Cultiveta IA solo se mueven para arriba y para abajo.
  */
 
 import './helpers/setupDom';
 import './helpers/ignoreCss';
+import { readFileSync } from 'node:fs';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Cultivation, EnvironmentRecord, Harvest, Indoor, PhotoRecord, Watering } from '../src/types';
@@ -27,7 +30,7 @@ import { aiService } from '../src/services/aiService';
 import { taskService } from '../src/services/taskService';
 import { addDays, getLocalTodayDateOnly } from '../src/utils/growthStageUtils';
 import { saveFile } from '../src/utils/saveFile';
-import type { PhotoComment } from '../src/utils/weeklyRecap';
+import { visibleWeek, type PhotoComment } from '../src/utils/weeklyRecap';
 import { buildWeekRecap, posterPhotos, recapTodos, type RecapInput } from '../src/utils/weeklyRecapCards';
 
 let passed = 0;
@@ -247,6 +250,39 @@ async function run() {
     assert((await bad.card(4)).includes('7 días de diferencia'), 'sin IA, las dos fotos se ven igual');
     await bad.end();
     aiService.getPhotoComments = real;
+  });
+
+  await check('12. La entrada dice cuándo sale y cuándo se ve lo de esta semana', async () => {
+    const { RecapEntry } = await import('../src/components/ai/weekly/RecapEntry');
+    const realNow = Date.now;
+    const says = async (iso: string, waterings: Watering[] = []) => {
+      Date.now = () => Date.parse(iso);
+      const container = document.body.appendChild(document.createElement('div'));
+      const root = createRoot(container);
+      const data = buildWeekRecap(input({ waterings }), visibleWeek(Date.now()), Date.now());
+      await act(async () => root.render(React.createElement(RecapEntry, { recap: data, onOpen: () => {} })));
+      const text = (container.querySelector('.sem-sale')?.textContent || '').replace(/\u00a0/g, ' ');
+      const ready = !!container.querySelector('button');
+      await act(async () => root.unmount());
+      container.remove();
+      Date.now = realNow;
+      return { text, ready };
+    };
+    equal(await says('2026-12-24T16:00:00-03:00', [water(14, 'Gelato', 3)]), { text: 'Sale cada domingo a las 4:20 p. m. Lo de esta semana lo ves el domingo 27.', ready: true }, 'el jueves, con resumen');
+    equal(await says('2026-12-24T16:00:00-03:00'), { text: 'Sale cada domingo a las 4:20 p. m. Lo de esta semana lo ves el domingo 27.', ready: false }, 'el jueves, sin resumen');
+    equal((await says('2026-12-27T10:00:00-03:00')).text, 'Sale cada domingo a las 4:20 p. m. El nuevo sale hoy.', 'el domingo a la mañana');
+    equal((await says('2026-12-27T16:20:00-03:00')).text, 'Sale cada domingo a las 4:20 p. m. Lo de esta semana lo ves el 3 de enero.', 'el domingo, cuando ya salió');
+    // 22:00 del sábado en Argentina, aunque en otro lado ya sea domingo
+    equal((await says('2026-12-27T01:00:00Z')).text, 'Sale cada domingo a las 4:20 p. m. Lo de esta semana lo ves el domingo 27.', 'el sábado a la noche');
+  });
+
+  await check('13. Las pantallas de Cultiveta IA solo se mueven para arriba y para abajo', () => {
+    const rule = (file: string, selector: string) => readFileSync(`src/components/ai/${file}`, 'utf8').match(new RegExp(`^${selector.replace(/[.()*+?^$|[\]\\]/g, '\\$&')} \\{([^}]*)\\}`, 'm'))?.[1] || '';
+    const upAndDown = (css: string) => /overflow-x: hidden;/.test(css) && /overflow-y: auto;/.test(css);
+    assert(upAndDown(rule('diagnosis/diagnostico.css', '.dia-paso')), 'los pasos del diagnóstico');
+    assert(upAndDown(rule('deck/deck.css', '.sem-mazo')), 'las tarjetas');
+    // un texto escondido con el ancho de la pantalla la corría de costado en el iPhone
+    assert(/width: 100%/.test(rule('diagnosis/diagnostico.css', '.dia-grupo > :is(legend:not(.sr-only), b)')), 'los títulos escondidos no ocupan el ancho');
   });
 
   console.log(`\nResultado "Tu semana, las tarjetas": ${passed} pasadas, ${failed} fallidas`);

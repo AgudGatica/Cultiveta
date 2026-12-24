@@ -32,6 +32,7 @@
   inset: 0;
   display: flex;
   flex-direction: column;
+  overflow-x: hidden; /* solo para arriba y para abajo: en el iPhone, lo que sobresale se puede correr con el dedo */
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
@@ -59,7 +60,7 @@
 
 /* Fichas para elegir */
 .dia-grupo { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; margin: calc(5 * var(--u)) 0 0; padding: 0; border: 0; }
-.dia-grupo > :is(legend, b) { float: left; width: 100%; margin-bottom: 8px; padding: 0; font-size: 17px; font-weight: 750; line-height: 1.2; }
+.dia-grupo > :is(legend:not(.sr-only), b) { float: left; width: 100%; margin-bottom: 8px; padding: 0; font-size: 17px; font-weight: 750; line-height: 1.2; }
 .dia-ficha { position: relative; cursor: pointer; }
 .dia-ficha input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .dia-ficha span {
@@ -199,6 +200,8 @@
 .dia-portada-cartel { --fondo: #111; --letra: #FFFDF4; --tinta: #E8FF3A; position: relative; padding: calc(8 * var(--t)) calc(4.8 * var(--t)) calc(var(--sem-abajo) + 8 * var(--t)); background: var(--grano), var(--fondo); color: var(--letra); }
 .dia-portada:is([data-tipo='sana'], [data-tipo='normal']) .dia-portada-cartel { --fondo: #E8FF3A; --letra: #111; --tinta: #111; }
 .dia-portada:is([data-tipo='sin-planta'], [data-tipo='foto-mala']) .dia-portada-cartel { --fondo: #FFFDF4; --letra: #111; --tinta: #111; }
+.dia-portada[data-tipo='varios'] .dia-portada-cartel { --fondo: #6A4DF0; }
+.sem-marco .dia-portada[data-tipo='varios'] .dia-portada-titulo { text-shadow: 4px 4px 0 #111; }
 .sem-marco .dia-portada-titulo { margin: 0; color: var(--tinta); font-size: calc(var(--n) * var(--u)); line-height: 0.96; }
 .dia-portada-hoja { position: absolute; z-index: 2; right: calc(3 * var(--u)); bottom: calc(100% - 15 * var(--u)); width: calc(38 * var(--u)); rotate: 9deg; }
 .dia-certeza {
@@ -213,8 +216,16 @@
   font: 400 calc(6 * var(--t)) / 1 var(--cartel);
   rotate: -4deg;
 }
-.dia-certeza[data-certeza='media'] { background: #E8FF3A; }
-.dia-certeza[data-certeza='baja'] { background: #FFFDF4; }
+/* No es seguro: cada cosa que puede ser, en su foto de sospechoso */
+.dia-sospechosos { display: grid; grid-template-columns: repeat(var(--cuantos), 1fr); gap: calc(2.4 * var(--u)); margin: calc(3 * var(--t)) calc(1.8 * var(--u)) 0 0; }
+.dia-sospechosos li { display: grid; align-content: start; justify-items: center; gap: calc(1 * var(--u)); min-width: 0; padding: calc(1.6 * var(--u)) calc(1 * var(--u)) calc(2 * var(--u)); border: 3px solid #111; background: #FFFDF4; color: #111; rotate: -1.6deg; }
+.dia-sospechosos li:nth-child(even) { rotate: 1.4deg; }
+.dia-sospechosos .dia-hoja { width: calc(19 * var(--u)); }
+.dia-sospechosos p { text-align: center; font-size: calc(4 * var(--u)); line-height: 1.1; overflow-wrap: anywhere; }
+.dia-sospechosos b { display: block; font-weight: 800; }
+.dia-sospechosos small { display: inline-block; margin-top: 0.4em; padding: 0.2em 0.5em 0.28em; background: #39C9E7; font-size: max(11.5px, 0.82em); font-weight: 700; line-height: 1.15; }
+.dia-sospechosos li:only-child { grid-template-columns: auto 1fr; align-items: center; justify-items: start; gap: calc(3 * var(--u)); padding-inline: calc(3 * var(--u)); }
+.dia-sospechosos li:only-child p { text-align: left; font-size: calc(5.4 * var(--u)); }
 .dia-portada-bajada { margin-top: calc(3.4 * var(--t)); font-size: calc(4.5 * var(--t)); font-weight: 550; line-height: 1.32; text-wrap: pretty; }
 .dia-portada-datos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: calc(3.4 * var(--t)); }
 .dia-portada-datos span { display: inline-flex; align-items: center; gap: 0.4em; padding: 0.3em 0.6em 0.36em; border: 3px solid currentColor; font-size: calc(4 * var(--t)); font-weight: 700; line-height: 1.1; }
@@ -236,6 +247,14 @@
 .dia-fiesta i { position: absolute; top: -4%; width: calc(var(--ancho) * var(--t)); height: calc(3.4 * var(--t)); border: 2px solid #111; background: var(--color); rotate: var(--giro); animation: dia-cae 3.4s linear var(--d) infinite both paused; }
 .dia-baila { transform-origin: 50% 96%; animation: dia-baila 0.55s ease-in-out infinite alternate paused; }
 .sem-tarjeta[data-activa] :is(.dia-fiesta, .dia-fiesta i, .dia-baila) { animation-play-state: running; }
+
+/* No es una planta: la hojita que ya pegó */
+.dia-fumada { animation: dia-fumada 0.1s 0.55s both paused; }
+.dia-fumada > svg { display: block; width: 100%; height: auto; overflow: visible; }
+.dia-fumada > svg + svg { position: absolute; inset: 0; }
+.dia-humo path { animation: dia-humea 2.6s ease-in-out infinite both paused; }
+.dia-humo path:nth-of-type(n + 3) { animation-delay: 0.9s; }
+.sem-tarjeta[data-activa] :is(.dia-fumada, .dia-humo path) { animation-play-state: running; }
 
 /* La pregunta y la respuesta */
 .dia-respuesta { justify-content: center; gap: calc(6 * var(--t)); color: #FFFDF4; }
@@ -261,6 +280,9 @@
 .dia-vi-lista { display: grid; gap: calc(2.6 * var(--t)); }
 .dia-vi-lista li { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: calc(2.8 * var(--t)); padding-right: calc(3 * var(--t)); font-size: calc(4.7 * var(--t)); font-weight: 600; line-height: 1.22; }
 .dia-vi-lista b { display: grid; place-items: center; width: calc(8.4 * var(--t)); height: calc(8.4 * var(--t)); border: 3px solid #111; border-radius: 50%; background: #E8FF3A; font: 400 calc(4.4 * var(--t)) var(--cartel); }
+.dia-prueba { margin: calc(3.4 * var(--t)) calc(3 * var(--t)) 0 0; padding: calc(2.4 * var(--t)) calc(3 * var(--t)) calc(2.6 * var(--t)); background: #111; color: #FFFDF4; font-size: calc(4.3 * var(--t)); font-weight: 550; line-height: 1.28; }
+.dia-prueba b { color: #E8FF3A; font-weight: 750; }
+@container (min-aspect-ratio: 1/2) { .dia-vi[data-apretada] { --t: calc(0.88 * var(--u)); } }
 .dia-vi-resumen { font-size: calc(5 * var(--t)); font-weight: 600; line-height: 1.3; }
 
 /* Puede ser: las opciones */
@@ -271,10 +293,9 @@
 .dia-opcion[aria-checked='true'] { background: #E8FF3A; box-shadow: 6px 6px 0 #111; }
 .dia-opcion > span { display: grid; gap: calc(1.4 * var(--t)); }
 .dia-opcion b { font: 400 calc(5.3 * var(--t)) / 1.05 var(--cartel); }
-.dia-puntos { display: flex; align-items: center; gap: 4px; font-size: calc(3.9 * var(--t)); font-weight: 750; }
-.dia-puntos i { width: calc(3 * var(--t)); height: calc(3 * var(--t)); border: 2px solid #111; border-radius: 50%; background: #fff; }
-.dia-puntos i:nth-of-type(3) { margin-right: 4px; }
-.dia-puntos[data-nivel='1'] i:nth-of-type(-n + 1), .dia-puntos[data-nivel='2'] i:nth-of-type(-n + 2), .dia-puntos[data-nivel='3'] i { background: #FF2E93; }
+.dia-firmeza { justify-self: start; padding: 0.18em 0.55em 0.26em; border: 2px solid #111; background: #fff; font-size: calc(3.7 * var(--t)); font-weight: 750; line-height: 1.1; }
+.dia-firmeza[data-certeza='alta'] { background: #FF2E93; }
+.dia-firmeza[data-certeza='media'] { background: #39C9E7; }
 .dia-porque { font-size: calc(3.9 * var(--t)); font-weight: 500; line-height: 1.28; }
 .dia-porque strong { font-weight: 750; }
 /* Tres posibilidades, o textos largos: se aprietan un poco */
@@ -282,6 +303,12 @@
 .dia-opciones[data-apretada] > div { gap: calc(2.8 * var(--u)); padding-block: calc(2 * var(--u)); }
 .dia-opciones[data-apretada] .dia-opcion { grid-template-columns: calc(19 * var(--u)) 1fr; padding: calc(2.2 * var(--u)) calc(2.6 * var(--u)); }
 .dia-opciones[data-apretada] .dia-opcion:not([aria-checked='true']) .dia-hoja { width: calc(15 * var(--u)); justify-self: center; }
+/* Pantalla bajita: la que no está elegida se corta en dos o tres renglones, y al tocarla se abre entera */
+@container (min-aspect-ratio: 1/2) {
+  .dia-opciones[data-apretada] .dia-opcion:not([aria-checked='true']) .dia-porque { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
+  .dia-opciones[data-apretada='mucho'] > div { gap: calc(2.4 * var(--u)); padding-block: calc(0.8 * var(--u)); }
+  .dia-opciones[data-apretada='mucho'] .dia-opcion:not([aria-checked='true']) .dia-porque { -webkit-line-clamp: 2; line-clamp: 2; }
+}
 .dia-opciones-nota { font-size: calc(4.1 * var(--t)); font-weight: 600; line-height: 1.3; }
 
 /* ¿Se parece? */
@@ -337,6 +364,8 @@
 
 /* Qué hacer */
 .dia-hacer ol { display: grid; gap: calc(4.6 * var(--t)); margin: auto calc(3 * var(--u)) auto 0; padding-block: calc(4 * var(--u)); }
+.dia-hacer-antes { margin: calc(3 * var(--u)) calc(3 * var(--u)) 0 0; padding: calc(2.4 * var(--t)) calc(3 * var(--t)) calc(2.6 * var(--t)); border: 3px solid #111; background: #FFFDF4; font-size: calc(4.1 * var(--t)); font-weight: 550; line-height: 1.28; }
+.dia-hacer-antes b { font-weight: 800; }
 .dia-hacer li { display: grid; grid-template-columns: auto 1fr; gap: calc(3.2 * var(--t)); }
 .dia-paso-numero { display: grid; place-items: center; width: calc(11 * var(--t)); height: calc(11 * var(--t)); background: #111; color: #E8FF3A; font: 400 calc(7 * var(--t)) var(--cartel); rotate: -4deg; }
 .dia-hacer li:nth-child(even) .dia-paso-numero { rotate: 3deg; }
@@ -348,6 +377,13 @@
 .dia-hacer[data-pasos='5'] li p { font-size: calc(3.75 * var(--t)); line-height: 1.24; }
 .dia-hacer:is([data-pasos='4'], [data-pasos='5']) .dia-paso-numero { width: calc(9 * var(--t)); height: calc(9 * var(--t)); font-size: calc(5.6 * var(--t)); }
 .dia-hacer > .sem-boton { align-self: flex-start; }
+@container (max-aspect-ratio: 1/2) {
+  .dia-hacer[data-pasos='4'] { --t: calc(1.05 * var(--u)); }
+  .dia-hacer[data-pasos='5'] { --t: var(--u); --titulo: 15; }
+}
+@container (min-aspect-ratio: 1/2) {
+  .dia-hacer[data-pasos='5'] ol { gap: calc(2.2 * var(--u)); padding-block: calc(1.8 * var(--u)); }
+}
 
 /* Eso no, y cuándo volver a mirar */
 .dia-evitar { display: grid; gap: calc(3 * var(--t)); margin-top: auto; padding-top: calc(4 * var(--u)); }
@@ -365,11 +401,15 @@
 
 /* El cierre */
 .dia-cierre { color: #FFFDF4; }
+.dia-cierre[data-apretada] { --t: var(--u); }
 .sem-marco .dia-cierre .dia-tarjeta-titulo { color: #E8FF3A; text-shadow: 4px 4px 0 #111; }
 .dia-acerte { display: grid; grid-template-columns: 1fr 1.5fr 1fr; gap: 8px; margin: calc(6 * var(--u)) calc(3 * var(--u)) 0 0; }
 .dia-acerte button { display: flex; align-items: center; justify-content: center; gap: 0.4em; min-height: 54px; padding: 0 4px; border: 3px solid #111; background: #FFFDF4; color: #111; font: 400 calc(4.3 * var(--u)) / 1.05 var(--cartel); white-space: nowrap; cursor: pointer; }
 .dia-acerte button[aria-pressed='true'] { background: #E8FF3A; box-shadow: 4px 4px 0 #111; }
 .dia-acerte svg { width: 1.25em; height: 1.25em; stroke-width: 2.8; }
+.dia-acerte[data-cual] { grid-template-columns: 1fr 1fr; }
+.dia-acerte[data-cual] button { font: 750 calc(4 * var(--u)) / 1.1 var(--texto); white-space: normal; }
+.dia-acerte[data-cual] button:last-of-type:nth-child(odd) { grid-column: 1 / -1; }
 .dia-acerte p { grid-column: 1 / -1; font-size: calc(4.1 * var(--t)); line-height: 1.3; }
 .dia-ayudaria { margin: calc(5 * var(--t)) calc(3 * var(--t)) 0 0; padding: calc(3.2 * var(--t)) calc(3.6 * var(--t)); border: 3px solid #111; background: #E8FF3A; color: #111; }
 .dia-ayudaria h3 { font: 400 calc(4.6 * var(--t)) / 1.1 var(--cartel); }
@@ -383,12 +423,20 @@
 .dia-fuentes ul { display: grid; gap: 6px; max-height: 24cqh; overflow-y: auto; }
 @container (min-aspect-ratio: 1/2) {
   .dia-cierre > div { margin-top: calc(3.8 * var(--u)); }
+  .dia-acerte[data-cual] button { min-height: 44px; }
   .dia-fuentes { margin-top: calc(3 * var(--u)); }
 }
 /* La hoja del problema asoma en la esquina, si hay lugar */
 .dia-cierre-hoja { display: none; position: absolute; z-index: -1; right: calc(-12 * var(--u)); bottom: calc(10 * var(--u)); width: calc(62 * var(--u)); rotate: -16deg; opacity: 0.9; }
 @container (max-aspect-ratio: 1/2) { .dia-cierre-hoja { display: block; } }
 .dia-aviso { margin-top: auto; max-width: 62%; padding: calc(3 * var(--t)) calc(4 * var(--t)) 0 0; font-size: calc(3.8 * var(--t)); line-height: 1.3; }
+@container (min-aspect-ratio: 1/2) {
+  .dia-aviso { max-width: 88%; padding-top: calc(1.6 * var(--u)); }
+  .dia-cierre[data-apretada] .dia-acerte { margin-top: calc(2.6 * var(--u)); }
+  .dia-cierre[data-apretada] .dia-ayudaria { margin-top: calc(3 * var(--u)); }
+  .dia-cierre[data-apretada] .dia-acciones { margin-top: calc(4 * var(--u)); }
+  .dia-cierre[data-apretada] .dia-fuentes { margin-top: calc(2 * var(--u)); }
+}
 
 /* ---------- Movimiento ---------- */
 @keyframes dia-aparece { from { opacity: 0; } to { opacity: 1; } }
@@ -400,6 +448,8 @@
 @keyframes dia-festeja { from { opacity: 0; } to { opacity: 1; } }
 @keyframes dia-cae { from { transform: translateY(0) rotate(0); } to { transform: translateY(74cqh) rotate(420deg); } }
 @keyframes dia-baila { from { transform: rotate(-9deg); } to { transform: rotate(9deg) translateY(-3px); } }
+@keyframes dia-fumada { from { opacity: 0; } to { opacity: 1; } }
+@keyframes dia-humea { 0% { opacity: 0; transform: translateY(26px); } 35% { opacity: 1; } 100% { opacity: 0; transform: translateY(-34px); } }
 @keyframes sem-late-suave { from { opacity: 1; } to { opacity: 0.45; } }
 
 /* ---------- La tarjeta que lo abre, en Cultiveta IA ---------- */
@@ -411,6 +461,10 @@
 @media (min-width: 700px) { .dia-entrada-hoja { top: 6px; right: 26px; width: 200px; } }
 .dia-entrada-hoja .dia-mira { top: 52%; left: 38%; width: 42%; height: auto; aspect-ratio: 1; animation: dia-apunta 6s ease-in-out infinite; }
 .dia-entrada-hoja .dia-mira i { border-width: 5px 0 0 5px; }
+.dia-entrada-sexo { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 18px; padding: 8px 12px 9px 8px; border: 3px solid #111; border-radius: 6px; background: #FFFDF4; color: #111; font: 550 14.5px/1.28 var(--texto, 'Bricolage Grotesque Variable', system-ui, sans-serif); text-align: left; cursor: pointer; }
+.dia-entrada-sexo:active { transform: translate(2px, 2px); }
+.dia-entrada-sexo .dia-hoja { flex: none; width: 62px; }
+.dia-entrada-sexo b { display: block; font-size: 16.5px; font-weight: 800; }
 .dia-entrada h3 { margin: 24px 0 10px; font-size: 15.5px; font-weight: 750; }
 .dia-ultimos { display: flex; gap: 10px; margin: 0 -18px -8px; padding: 0 18px 10px; overflow-x: auto; scrollbar-width: none; list-style: none; }
 .dia-ultimos::-webkit-scrollbar { display: none; }

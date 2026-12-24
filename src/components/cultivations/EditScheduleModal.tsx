@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import { X, Plus, Trash2, Save, Sparkles, AlertCircle, ChevronDown, ChevronUp } from 'lucide-react';
 import { FertilizationSchedule, FertilizationWeek, FertilizationProductDosage } from '../../types';
 import { fertilizationService, PRESET_FEEDING_SCHEDULES } from '../../services/fertilizationService';
+import { dec } from '../../utils/formatNumber';
+import { ecInMs, ecProblem, phProblem } from '../../utils/readings';
+import { DecimalInput } from '../common/DecimalInput';
 
 interface EditScheduleModalProps {
   isOpen: boolean;
@@ -129,7 +132,7 @@ export const EditScheduleModal: React.FC<EditScheduleModalProps> = ({
       brand: brand.trim() || undefined,
       substrateType: substrateType.trim() || undefined,
       notes: notes.trim() || undefined,
-      weeks,
+      weeks: weeks.map((w) => (w.targetEc ? { ...w, targetEc: ecInMs(w.targetEc) } : w)),
       updatedAt: new Date().toISOString(),
     };
 
@@ -262,7 +265,7 @@ export const EditScheduleModal: React.FC<EditScheduleModalProps> = ({
                       <div>
                         <span className="text-xs font-bold text-ink block">{week.title}</span>
                         <span className="text-[11px] text-ink/60">
-                          {week.stage} · {week.products.length} productos · EC {week.targetEc || '—'} · pH {week.targetPh || '—'}
+                          {week.stage} · {week.products.length} productos · EC {dec(week.targetEc && ecInMs(week.targetEc))} · pH {dec(week.targetPh)}
                         </span>
                       </div>
                     </div>
@@ -316,21 +319,22 @@ export const EditScheduleModal: React.FC<EditScheduleModalProps> = ({
                         <div className="flex gap-2">
                           <div className="flex-1">
                             <label className="block text-xs font-semibold text-ink/70 mb-1">Target pH</label>
-                            <input
-                              type="number"
-                              step="0.05"
+                            <DecimalInput
+                              min={0}
+                              problem={phProblem(week.targetPh || '')}
                               value={week.targetPh || ''}
-                              onChange={(e) => handleWeekFieldChange(wIdx, 'targetPh', parseFloat(e.target.value) || undefined)}
+                              onValue={(v) => handleWeekFieldChange(wIdx, 'targetPh', v || undefined)}
                               className="w-full px-2 py-1.5 rounded-xl bg-white border border-chip-line text-xs text-ink"
                             />
                           </div>
                           <div className="flex-1">
                             <label className="block text-xs font-semibold text-ink/70 mb-1">Target EC</label>
-                            <input
-                              type="number"
-                              step="0.05"
+                            <DecimalInput
+                              min={0}
+                              problem={ecProblem(week.targetEc || '')}
+                              placeholder="1,4 o 1400"
                               value={week.targetEc || ''}
-                              onChange={(e) => handleWeekFieldChange(wIdx, 'targetEc', parseFloat(e.target.value) || undefined)}
+                              onValue={(v) => handleWeekFieldChange(wIdx, 'targetEc', v || undefined)}
                               className="w-full px-2 py-1.5 rounded-xl bg-white border border-chip-line text-xs text-ink"
                             />
                           </div>
@@ -381,12 +385,10 @@ export const EditScheduleModal: React.FC<EditScheduleModalProps> = ({
                                 />
 
                                 <div className="flex items-center gap-1">
-                                  <input
-                                    type="number"
-                                    step="0.1"
-                                    min="0.1"
+                                  <DecimalInput
+                                    min={0}
                                     value={prod.dosageMlPerL}
-                                    onChange={(e) => handleProductChange(wIdx, pIdx, 'dosageMlPerL', parseFloat(e.target.value) || 0)}
+                                    onValue={(v) => handleProductChange(wIdx, pIdx, 'dosageMlPerL', v || 0)}
                                     className="w-16 px-2 py-1 rounded-lg bg-surface border border-chip-line text-xs font-bold text-center text-ink"
                                   />
                                   <span className="text-[11px] text-ink/60">ml/L</span>

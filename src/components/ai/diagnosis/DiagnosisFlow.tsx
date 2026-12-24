@@ -12,9 +12,10 @@ import { ScanningStep } from './ScanningStep';
 import '../deck/deck.css';
 import './diagnostico.css';
 
-/** Cómo se entra: de cero, con una foto de la galería, con una duda del chat o a ver uno guardado. */
+/** Cómo se entra: de cero, para saber si es macho o hembra, con una foto de la galería, con una duda del chat o a ver uno guardado. */
 export interface DiagnosisStart {
   cropId?: string;
+  about?: SavedDiagnosis['about'];
   photo?: PhotoRecord;
   question?: string;
   saved?: AIPhotoAnalysis;
@@ -66,6 +67,7 @@ export const DiagnosisFlow: React.FC<DiagnosisFlowProps> = ({ start, userId, cul
   const [result, setResult] = useState<Result | null>(() =>
     start.saved?.diagnosis ? { diagnosis: start.saved.diagnosis, photos: start.saved.diagnosis.photos, cropId: start.saved.cultivationId, id: start.saved.id } : null
   );
+  const about = start.about ?? start.saved?.diagnosis?.about;
   const crop = cultivations.find((c) => c.id === cropId);
   const signals = useMemo(
     () => (crop ? plantSignals(crop, { waterings, envRecords, genetics: geneticsList }, answers) : looseSignals(answers)),
@@ -122,8 +124,8 @@ export const DiagnosisFlow: React.FC<DiagnosisFlowProps> = ({ start, userId, cul
     setStep('mirando');
     setMusic('lejos');
     try {
-      const [answer] = await Promise.all([diagnosisService.ask(photos, signals, answers, pastForPrompt(history, crop?.id || ''), abort.signal), new Promise((done) => setTimeout(done, MIN_SCAN_MS))]);
-      const diagnosis = await diagnosisService.pack(photos, signals, answers, answer, crop?.name);
+      const [answer] = await Promise.all([diagnosisService.ask(photos, signals, answers, about ? '' : pastForPrompt(history, crop?.id || ''), abort.signal, about), new Promise((done) => setTimeout(done, MIN_SCAN_MS))]);
+      const diagnosis = await diagnosisService.pack(photos, signals, answers, answer, crop?.name, about);
       if (abort.signal.aborted) return;
       const seen = !['sin-planta', 'foto-mala'].includes(buildDiagnosis(answer, signals).kind);
       const saved = seen ? diagnosisService.save(userId, crop?.id || '', diagnosis, crop?.isDemo) : null;
@@ -136,10 +138,12 @@ export const DiagnosisFlow: React.FC<DiagnosisFlowProps> = ({ start, userId, cul
       setStep('fallo');
     }
   };
+  /** El paso de antes de mirarla. Para saber si es macho o hembra no hay preguntas: van solo las fotos. */
+  const before: Step = about ? 'fotos' : 'datos';
   const cancel = () => {
     aborter.current?.abort();
     setMusic(null);
-    go('datos');
+    go(before);
   };
   /** «Atrás» del celular o Esc: vuelve un paso, y desde el primero cierra. */
   const back = (event: React.SyntheticEvent<HTMLDialogElement>) => {
@@ -147,7 +151,7 @@ export const DiagnosisFlow: React.FC<DiagnosisFlowProps> = ({ start, userId, cul
     if (event.target !== event.currentTarget || step === 'fotos') return;
     event.preventDefault();
     if (step === 'mirando') cancel();
-    else go(step === 'fallo' ? 'datos' : 'fotos');
+    else go(step === 'fallo' ? before : 'fotos');
   };
 
   if (step === 'listo' && result) {
@@ -174,11 +178,11 @@ export const DiagnosisFlow: React.FC<DiagnosisFlowProps> = ({ start, userId, cul
 
   const shut = <button type="button" className="sem-control dia-cerrar" onClick={() => dialog.current?.close()} aria-label="Cerrar"><X aria-hidden="true" /></button>;
   return (
-    <dialog ref={dialog} className="sem-dialogo dia-dialogo" aria-label="Qué le pasa a tu planta" onCancel={back} onClose={(e) => e.target === e.currentTarget && onClose()}>
+    <dialog ref={dialog} className="sem-dialogo dia-dialogo" aria-label={about ? '¿Es macho o hembra?' : 'Qué le pasa a tu planta'} onCancel={back} onClose={(e) => e.target === e.currentTarget && onClose()}>
       <div className="sem-marco">
-        {step === 'fotos' && <PhotoStep photos={photos} onPhotos={setPhotos} crops={cultivations} cropId={crop?.id || ''} onCrop={setCropId} onNext={() => go('datos')}>{shut}</PhotoStep>}
+        {step === 'fotos' && <PhotoStep about={about} photos={photos} onPhotos={setPhotos} crops={cultivations} cropId={crop?.id || ''} onCrop={setCropId} onNext={about ? run : () => go('datos')}>{shut}</PhotoStep>}
         {step === 'datos' && <AnswersStep cropName={crop?.name} signals={signals} answers={answers} onAnswers={setAnswers} onBack={() => go('fotos')} onNext={run}>{shut}</AnswersStep>}
-        {step === 'mirando' && <ScanningStep photos={photos} cropName={crop?.name} onCancel={cancel} />}
+        {step === 'mirando' && <ScanningStep about={about} photos={photos} cropName={crop?.name} onCancel={cancel} />}
         {step === 'fallo' && (
           <div className="dia-paso dia-fallo" role="alert">
             <h1 className="sem-marca dia-titulo">No pude mirarla</h1>

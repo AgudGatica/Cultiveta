@@ -8,10 +8,10 @@ corchetes remiten a la lista de fuentes del final.
 
 | Archivo | Qué tiene |
 |---|---|
-| `src/data/plantProblems/` | La base: 54 problemas (y cosas normales que asustan), con señas, causas, con qué se confunden y qué hacer |
+| `src/data/plantProblems/` | La base: 57 problemas (y cosas normales que asustan), con señas, causas, con qué se confunden y qué hacer |
 | `src/data/plantProblemPhotos.ts` | El índice de fotos, con el crédito de cada una (lo escribe `recortar.mjs`) |
 | `src/assets/diagnostico/` | Las fotos recortadas que ve la persona |
-| `public/diagnostico/lamina-N.jpg` | Las láminas con rótulo que recibe la IA para comparar |
+| `public/diagnostico/lamina-N.jpg` | Las láminas con rótulo que recibe la IA para comparar. La última es la de flores, y para «¿es macho?» va solo esa |
 | `arte/diagnostico/fotos.mjs` | Qué foto, qué recorte y qué hay que mirar |
 | `arte/diagnostico/fuentes.mjs` | Quién sacó cada foto y con qué licencia |
 | `arte/diagnostico/originales/` | Los originales (70 MB, no van a git: se bajan de nuevo con `bajar.mjs`) |
@@ -44,6 +44,15 @@ De PMC6811654 no se usan los paneles 1E, 2A, 2D, 2E, 2G y 3A (son prestados).
 5. **El violeta solo no dice nada.** Puede ser genética, frío o estrés. En el ensayo de floración, la falta de fósforo puso
    violetas los pecíolos, no las hojas. [L, O]
 6. **Las hojas dañadas no se recuperan.** Para saber si funcionó hay que mirar las nuevas.
+
+## Cuándo se afirma algo
+
+- **Una carencia, un exceso, o algo del riego, la luz o el pH, nunca por una foto.** La misma hoja amarilla tiene varios motivos:
+  la app nombra dos o tres y dice qué mirar para saber cuál es.
+- **Lo que se ve, sí:** un bicho, un hongo, las flores macho, una semilla. Cada uno de esos problemas dice en la base qué tiene
+  que verse (`proof`), y la IA tiene que contar dónde lo ve.
+- **Con una foto que no es buena, nada:** borrosa, oscura o con luz violeta o amarilla no se afirma ni que está sana.
+- **Un dato anotado que contradice baja la certeza**, salvo que el bicho o el hongo esté a la vista.
 
 ## Carencias
 
@@ -200,6 +209,32 @@ blanca [HA]. Mosaicos y hojas deformes.
 - **Violeta por genética:** en plantas sanas [PU6].
 - **Cosecha:** la mayoría de los tricomas lechosos y algunos ámbar, tres cuartos de los pelos marrones [LP].
 
+## Macho, hembra y semillas
+
+- **Antes de florecer no hay forma de saberlo mirando.** Hojas, altura y forma son iguales: solo lo dice un análisis de ADN [OR2].
+- **Dónde mirar:** en los nudos, donde la rama sale del tallo principal, sobre todo arriba y cerca de la luz [GW3].
+- **Cuándo:** los machos muestran antes que las hembras [GW3, OR2]: unas 3 a 4 semanas desde que germinó, contra 4 a 8 [GW3].
+- **Macho:** bolitas lisas que se juntan como un racimo, sin ningún pelito blanco. Al abrirse, cinco pétalos y polen [GW3, OR2].
+- **Hembra:** una gotita más larga y finita, con uno o dos pelitos blancos. Los pelitos pueden tardar unos días, y hasta entonces
+  se parece a una bolita: con una sola dudosa no alcanza. Las puntitas verdes al lado del nudo no son pelitos [GW3].
+- **Cuántos salen machos:** de semilla común, entre un 30 y un 50 % [OR2].
+- **Qué hacer con un macho:** cortarlo al ras y sacarlo en bolsa. Larga polen durante semanas [OR2].
+- **Con semillas** la flor pone la fuerza ahí y pierde calidad [OR2, PU6]. Cuánto baja lo que tiene adentro todavía se discute [OR2].
+- **Las semillas de una hermafrodita** dieron solo plantas hembra en el ensayo de Punja y Holmes [PU6]. La app dice que no conviene
+  guardarlas porque pueden repetir el problema: eso es práctica de cultivo, no sale de ese ensayo.
+
+## Qué mostró el examen
+
+Se le pasaron a la IA fotos de internet con licencia libre, y se comparó con lo que se ve en cada una.
+
+- **Primera vez, 15 fotos de problemas conocidos, con la versión del 24 de diciembre:** nombró primero lo correcto en 10. En lo
+  que se ve (bichos, hongos, flores), 9 de 9. En lo que es color o aspecto general, 1 de 6. De ahí sale la regla de no afirmar.
+- **Segunda vez, 28 fotos sin rótulo, con las reglas nuevas:** los 6 que no eran cannabis (un gato, una hamburguesa, un porro, un
+  arce, un vitex y un tomate) los reconoció. Los 7 que dijo «macho» lo eran. No afirmó ninguna carencia.
+- **Lo que falló esa segunda vez, ya corregido:** festejó «se ve sana» con luz violeta, no sabía decir «tiene semillas» y contó
+  pelitos que en la foto no se ven. Las correcciones todavía no se midieron.
+- **Límite de la medida:** las 28 fueron de a 4 u 8 por consulta, con menos detalle que en la app y casi todas sin las láminas.
+
 ## Fuentes
 
 Con letra corta para citarlas arriba. PMC = https://pmc.ncbi.nlm.nih.gov/articles/<id>
@@ -221,6 +256,8 @@ Con letra corta para citarlas arriba. PMC = https://pmc.ncbi.nlm.nih.gov/article
 - **[CS2]** Colorado State, ácaro bronceado. https://agsci.colostate.edu/agbio/ipm-pests/29895-2/
 - **[PD]** Purdue, plagas de cáñamo de interior. https://www.extension.entm.purdue.edu/publications/E-275/E-275.pdf
 - **[OR]** Oregon State, oruga del cogollo. https://extension.oregonstate.edu/catalog/em-9626-corn-earworm-management-hemp
+- **[OR2]** Oregon State, polen y sexo en cáñamo, EM 9279. https://extension.oregonstate.edu/catalog/pub/em9279
+- **[GW3]** GrowWeedEasy, preflores (divulgación). https://www.growweedeasy.com/preflowers
 - **[OS]** Oregon State, viroide. https://extension.oregonstate.edu/catalog/em-9570-hop-latent-viroid-hemp
 - **[PM]** Pacific Northwest, oídio en cáñamo. https://pnwhandbooks.org/plantdisease/host-disease/hemp-cannabis-sativa-powdery-mildew · ensayo de la Universidad de Tennessee (W1132)
 - **[UC]** Universidad de California, mosquitas del sustrato. https://ipm.ucanr.edu/home-and-landscape/fungus-gnats/

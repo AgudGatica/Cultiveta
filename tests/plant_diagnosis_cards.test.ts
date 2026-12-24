@@ -101,13 +101,16 @@ async function run() {
   await check('1. Las tarjetas de un problema, en orden', async () => {
     const asked = await mount(reopen(saved({ ...two, reply: 'Sí, pero corregí el pH.' }, '¿Sigo fertilizando?')));
     equal(asked.ids(), ['portada', 'respuesta', 'vi', 'opciones', 'comparo', 'datos', 'seguro', 'hacer', 'sigue', 'cierre']);
-    assert(/Muy probable/.test(asked.text()) && /Falta/.test(asked.text()), 'la tapa');
+    assert(/Puede ser/i.test(asked.text()) && /Falta/.test(asked.text()) && !/Se ve claro|Muy probable/.test(asked.text()), 'la tapa no afirma lo que no es seguro');
     assert(/5,6/.test((await asked.card('datos')).textContent!), 'el pH que anotó');
     assert((await asked.card('vi')).querySelectorAll('.dia-circulo').length === 1, 'lo que vio va marcado en la foto');
     await asked.end();
     const one = await mount(reopen(saved(answer([{ id: 'falta-magnesio', certainty: 'alta', why: '' }]))));
     equal(one.ids(), ['portada', 'vi', 'comparo', 'datos', 'seguro', 'hacer', 'sigue', 'cierre'], 'sin pregunta ni segunda posibilidad');
     await one.end();
+    const sure = await mount(reopen(saved(answer([{ id: 'macho', certainty: 'alta', why: '', proof: 'Racimos de bolitas lisas.' }]))));
+    assert(/Se ve claro/.test(sure.text()) && /Racimos de bolitas lisas/.test(sure.text()), 'lo seguro dice cuál es la prueba');
+    await sure.end();
   });
 
   await check('2. Sana, normal, foto mala y sin planta', async () => {
@@ -115,10 +118,12 @@ async function run() {
     const [healthy, cover] = await see1(answer([{ id: 'sana', certainty: 'alta', why: '' }]));
     equal(healthy, 'portada vi datos hacer cierre');
     assert(/sana/i.test(cover), cover);
-    assert(/normal/i.test((await see1(answer([{ id: 'envejecimiento', certainty: 'alta', why: '' }])))[1]), 'normal');
+    assert(/Todavía/i.test((await see1(answer([{ id: 'sexo-no-se-ve', certainty: 'alta', why: '', proof: 'Los nudos, sin flores.' }])))[1]), 'normal');
     const [bad, tip] = await see1(answer([], { quality: 'mala', photoTip: 'Acercate más.' }));
     assert(bad === 'portada' && /Acercate más/.test(tip) && /otra foto/.test(tip), tip);
-    assert(/una planta/.test((await see1(answer([], { isPlant: false })))[1]), 'sin planta');
+    const [alone, joke] = await see1(answer([], { isPlant: false, instead: { kind: 'animal', name: 'un gato' } }));
+    assert(alone === 'portada' && /no es/i.test(joke) && /Veo un gato/.test(joke), joke);
+    assert(/planta/i.test((await see1(answer([], { isPlant: false })))[1]), 'los guardados de antes, sin decir qué era');
   });
 
   await check('3. Elegir otra posibilidad cambia las tarjetas que siguen', async () => {
@@ -135,19 +140,26 @@ async function run() {
     localStorage.clear();
     const m = await mount(reopen(saved(two)));
     await m.card('hacer');
-    await m.click(/Para hoy/);
+    await m.click(/Recordame salir de la duda/);
     const items = taskService.getReminders('u1');
     const steps = plantProblem('falta-magnesio')!;
     const again = items.find((t) => /Mirá cómo sigue Haze/.test(t.title))!;
     equal(again.dueDate, addDays(today, steps.recheckDays), 'el día de volver a mirar');
-    assert(items.length >= 3 && /Ya está en/.test(m.text()), 'los pasos');
+    assert(items.length === 2 && items.some((t) => /Salir de la duda/.test(t.title)) && /Ya está en/.test(m.text()), 'sin estar seguro va salir de la duda, no el remedio');
     const shown = taskService.getTasksForDashboard([crop], waterings, [], 'u1').map((t) => t.title);
     for (const { title } of items.filter((t) => t !== again)) assert(shown.includes(title), `no se ve en «Para hoy»: ${title}`);
     assert(!shown.some((t) => /Mirá cómo sigue/.test(t)), 'el de volver a mirar apareció antes de tiempo');
     await m.end();
     const loose = await mount(flow({ cultivations: [], start: { saved: { id: 'd2', userId: 'u1', cultivationId: '', diagnosis: saved(two) } as AIPhotoAnalysis } }));
-    assert(!/Para hoy/.test((await loose.card('hacer')).textContent!), 'sin cultivo no hay dónde anotarlo');
+    assert(!/Para hoy|Recordame/.test((await loose.card('hacer')).textContent!), 'sin cultivo no hay dónde anotarlo');
     await loose.end();
+    localStorage.clear();
+    const sure = await mount(reopen(saved(answer([{ id: 'macho', certainty: 'alta', why: '', proof: 'Racimos de bolitas.' }]))));
+    await sure.card('hacer');
+    await sure.click(/Para hoy/);
+    const todo = taskService.getReminders('u1').map((t) => t.title).join(' | ');
+    for (const s of plantProblem('macho')!.steps.slice(0, 1)) assert(todo.includes(s.title), `lo seguro suma sus pasos: ${todo}`);
+    await sure.end();
   });
 
   await check('5. Cada foto de referencia lleva su crédito; sin foto va el dibujo', async () => {
@@ -184,7 +196,7 @@ async function run() {
       signal?.addEventListener('abort', () => (aborted = true));
       return Promise.resolve(two);
     };
-    const history = [{ id: 'x', cultivationId: 'c1', date: addDays(today, -4), createdAt: addDays(today, -4), possibleCauses: ['Trips'], diagnosis: { feedback: 'no' } } as unknown as AIPhotoAnalysis];
+    const history = [{ id: 'x', cultivationId: 'c1', date: addDays(today, -4), createdAt: addDays(today, -4), possibleCauses: ['Trips'], diagnosis: { ...saved(answer([{ id: 'trips', certainty: 'baja', why: '' }])), feedback: 'no' } } as unknown as AIPhotoAnalysis];
     const m = await mount(flow({ history, start: { question: '¿Sigo fertilizando?' } }));
     assert(!m.container.querySelector('.dia-pie > .sem-boton-amarillo'), 'sin foto no se puede seguir');
     await choose(m);
@@ -201,7 +213,7 @@ async function run() {
     equal(m.ids()[0], 'portada', 'las tarjetas');
     equal(stored.length, 1, 'se guarda uno solo');
     equal([calls.length, calls[1].photos.length, calls[1].a.water, calls[1].a.question], [2, 1, 'canilla', '¿Sigo fertilizando?']);
-    assert(/Trips \(dijo que NO era eso\)/.test(calls[1].past), 'lo que ya le había dicho');
+    assert(/trips.*\(dijo que NO era eso\)/i.test(calls[1].past), 'lo que ya le había dicho');
     await m.card('cierre');
     await m.click(/Seguir en el chat/);
     assert(/Falta de magnesio/.test(log.pop() || ''), 'el chat sigue con el diagnóstico');
@@ -247,11 +259,12 @@ async function run() {
     const opened: string[] = [];
     // los de antes de esta versión no tienen tarjetas: no se pueden abrir
     const old = { id: 'viejo', date: today, createdAt: today } as AIPhotoAnalysis;
-    const m = await mount(React.createElement(DiagnosisEntry, { history: [past('a', 'trips', 9), old, past('b', 'oidio', 2)], onStart: () => opened.push('nuevo'), onOpen: (d) => opened.push(d.id) }));
-    equal([...m.container.querySelectorAll('.dia-ultimos b')].map((b) => b.textContent), ['Oídio', 'Trips']);
+    const m = await mount(React.createElement(DiagnosisEntry, { history: [past('a', 'trips', 9), old, past('b', 'oidio', 2)], onStart: (about) => opened.push(about || 'nuevo'), onOpen: (d) => opened.push(d.id) }));
+    equal([...m.container.querySelectorAll('.dia-ultimos b')].map((b) => b.textContent), ['¿Oídio?', '¿Trips?']);
     await m.click(/Oídio/);
     await m.click(/Sacale una foto/);
-    equal(opened, ['b', 'nuevo']);
+    await m.click(/macho o hembra/);
+    equal(opened, ['b', 'nuevo', 'sexo']);
     await m.end();
     const first = await mount(React.createElement(DiagnosisEntry, { history: [], onStart: () => {}, onOpen: () => {} }));
     assert(!/últimos/.test(first.text()), 'sin diagnósticos no hay lista');

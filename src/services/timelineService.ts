@@ -5,6 +5,7 @@ import { photoService } from './photoService';
 import { diaryService } from './diaryService';
 import { harvestService } from './harvestService';
 import { aiService } from './aiService';
+import { savedInBrief } from '../utils/plantDiagnosis';
 
 export const timelineService = {
   async getCultivationTimeline(cultivation: Cultivation): Promise<TimelineEvent[]> {
@@ -128,7 +129,7 @@ export const timelineService = {
         id: `ai-${ai.id}`,
         type: 'ai_analysis',
         date: ai.date + 'T12:00:00',
-        title: `Diagnóstico de Cultiveta IA: ${ai.possibleCauses[0] || 'sin conclusión'}`,
+        title: `Diagnóstico de Cultiveta IA: ${savedInBrief(ai) || 'sin conclusión'}`,
         description: ai.observed,
         details: ai as any,
         icon: 'Sparkles',

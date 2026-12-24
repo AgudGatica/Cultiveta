@@ -278,7 +278,7 @@ export const AIAssistantView: React.FC<AIAssistantViewProps> = ({
       </LazyModal>
     )}
 
-    <DiagnosisEntry history={diagnoses} onStart={() => onDiagnose({ cropId: selectedCropId || undefined })} onOpen={(saved) => onDiagnose({ saved })} />
+    <DiagnosisEntry history={diagnoses} onStart={(about) => onDiagnose({ cropId: selectedCropId || undefined, about })} onOpen={(saved) => onDiagnose({ saved })} />
 
     <div className="bg-white rounded-3xl border border-chip-line shadow-xs flex flex-col h-[calc(100dvh-140px-env(safe-area-inset-bottom,0px))] min-h-[500px]">
       {/* Chat Top Header with Crop Context Selector and Summary Mode Switch */}

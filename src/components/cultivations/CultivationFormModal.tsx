@@ -43,6 +43,7 @@ import {
   isFloweringStage,
   buildUpdatedStagesTimeline,
 } from '../../utils/growthStageUtils';
+import { DecimalInput } from '../common/DecimalInput';
 
 const parseFloweringWeeks = (daysStr: string) => {
   const match = daysStr.match(/(\d+)/g);
@@ -1201,13 +1202,11 @@ export const CultivationFormModal: React.FC<CultivationFormModalProps> = ({
 
               <div>
                 <label className="block text-xs font-bold text-ink mb-1">Volumen de maceta (litros)</label>
-                <input
+                <DecimalInput
                   id="crop-pot-volume-input"
-                  type="number"
-                  step="0.5"
-                  min="0.5"
+                  min={0.1}
                   value={potVolumeLiters}
-                  onChange={(e) => setPotVolumeLiters(parseFloat(e.target.value) || 11)}
+                  onValue={(v) => setPotVolumeLiters(v || 11)}
                   className="w-full px-3.5 py-2 rounded-2xl bg-surface border border-line text-ink text-sm focus:outline-hidden focus:border-ok-line focus:bg-white"
                 />
               </div>

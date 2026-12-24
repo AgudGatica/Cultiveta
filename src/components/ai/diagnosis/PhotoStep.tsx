@@ -3,19 +3,32 @@ import { ArrowRight, Camera, Image as ImageIcon, Sun, X } from 'lucide-react';
 import type { Cultivation } from '../../../types';
 import { playSound } from '../../../services/audio';
 import { diagnosisService, type DiagnosisPhoto } from '../../../services/diagnosisService';
-import type { PhotoView } from '../../../utils/plantDiagnosis';
+import type { PhotoView, SavedDiagnosis } from '../../../utils/plantDiagnosis';
 import { delay } from '../deck/pieces';
 import { LeafDrawing } from './LeafDrawing';
 import { PlantMap } from './PlantMap';
 
 const MAX = 3;
-const SLOTS: Array<{ view: PhotoView; name: string; hint: string; drawing: React.ReactNode }> = [
+interface Slot {
+  view: PhotoView;
+  name: string;
+  hint: string;
+  drawing: React.ReactNode;
+}
+const HEALTH: Slot[] = [
   { view: 'hoja', name: 'La hoja', hint: 'Acercate a la hoja más rara, que llene la foto.', drawing: <LeafDrawing look={{ marks: ['puntos'] }} level={0.7} /> },
   { view: 'planta', name: 'La planta', hint: 'Entera: sirve para ver si pasa arriba o abajo.', drawing: <PlantMap lit={[]} /> },
   { view: 'enves', name: 'Por abajo', hint: 'Da vuelta la hoja: ahí se esconden los bichos.', drawing: <LeafDrawing look={{ tone: 'palida', marks: ['bichitos'] }} level={0.6} /> },
 ];
+const SEX: Slot[] = [
+  { view: 'nudo', name: 'El nudo', hint: 'De bien cerca, donde la rama sale del tallo. Uno de los de arriba.', drawing: <LeafDrawing look={{ node: 'hembra' }} /> },
+  { view: 'nudo2', name: 'Otro nudo', hint: 'Con dos se ve mejor: las flores no salen todas juntas.', drawing: <LeafDrawing look={{ node: 'macho' }} /> },
+  { view: 'planta', name: 'La planta', hint: 'Entera, por si hay flores en las puntas.', drawing: <PlantMap lit={['arriba']} /> },
+];
 
 interface PhotoStepProps {
+  /** Para saber si es macho o hembra se le sacan los nudos, no las hojas. */
+  about?: SavedDiagnosis['about'];
   photos: DiagnosisPhoto[];
   onPhotos: (photos: DiagnosisPhoto[]) => void;
   crops: Cultivation[];
@@ -26,8 +39,9 @@ interface PhotoStepProps {
   children?: React.ReactNode;
 }
 
-/** Hasta tres fotos: la hoja de cerca, la planta entera y la hoja por abajo. Con una alcanza. */
-export const PhotoStep: React.FC<PhotoStepProps> = ({ photos, onPhotos, crops, cropId, onCrop, onNext, children }) => {
+/** Hasta tres fotos: la hoja de cerca, la planta entera y la hoja por abajo (o dos nudos y la planta). Con una alcanza. */
+export const PhotoStep: React.FC<PhotoStepProps> = ({ about, photos, onPhotos, crops, cropId, onCrop, onNext, children }) => {
+  const SLOTS = about ? SEX : HEALTH;
   const has = (view: PhotoView) => photos.find((p) => p.view === view);
   const [wanted, setWanted] = useState<PhotoView | null>(null);
   const [busy, setBusy] = useState(false);
@@ -79,12 +93,12 @@ export const PhotoStep: React.FC<PhotoStepProps> = ({ photos, onPhotos, crops, c
     <div className="dia-paso dia-fotos">
       <div className="dia-hoja-de-paso">
         <h1 className="sem-marca dia-titulo">
-          <span className="sem-pinta" style={delay(0.05)}>¿Qué le</span>{' '}
-          <span className="sem-pinta" style={delay(0.25)}>pasa?</span>
+          <span className="sem-pinta" style={delay(0.05)}>{about ? '¿Macho' : '¿Qué le'}</span>{' '}
+          <span className="sem-pinta" style={delay(0.25)}>{about ? 'o hembra?' : 'pasa?'}</span>
         </h1>
         {crops.length > 0 && (
           <fieldset className="dia-grupo dia-cultivos">
-            <legend>¿Cuál es? Así miro sus registros</legend>
+            <legend>{about ? '¿De qué planta?' : '¿Cuál es? Así miro sus registros'}</legend>
             <div className="dia-grupo dia-fila" data-muchos={crops.length > 2 || undefined}>
             {inOrder.map((c) => (
               <label key={c.id} className="dia-ficha"><input type="radio" name="dia-cultivo" checked={cropId === c.id} onChange={() => onCrop(c.id)} /><span>{c.name}</span></label>
@@ -108,7 +122,7 @@ export const PhotoStep: React.FC<PhotoStepProps> = ({ photos, onPhotos, crops, c
           })}
         </ul>
         <p className="dia-pista" aria-live="polite">{busy ? 'Preparando la foto…' : error || (empty.length || !photos.length ? <><b>{slot.name}:</b> {slot.hint}</> : 'Perfecto, con esto alcanza y sobra.')}</p>
-        <p className="dia-luz"><Sun aria-hidden="true" />Con luz blanca o de día: la luz violeta cambia los colores.</p>
+        <p className="dia-luz"><Sun aria-hidden="true" />{about ? 'Con luz blanca, y tocá la pantalla para que enfoque.' : 'Con luz blanca o de día: la luz violeta cambia los colores.'}</p>
       </div>
       <div className="dia-pie">
         <input id="dia-camara" type="file" accept="image/*" capture="environment" onChange={add} className="sr-only" tabIndex={-1} />
@@ -120,7 +134,7 @@ export const PhotoStep: React.FC<PhotoStepProps> = ({ photos, onPhotos, crops, c
             <label htmlFor="dia-galeria" className="sem-boton"><ImageIcon aria-hidden="true" />Galería</label>
           </div>
         )}
-        {photos.length > 0 && <button type="button" className="sem-boton sem-boton-amarillo" disabled={busy} onClick={onNext}>Seguir<ArrowRight aria-hidden="true" /></button>}
+        {photos.length > 0 && <button type="button" className="sem-boton sem-boton-amarillo" disabled={busy} onClick={onNext}>{about ? 'Decime qué es' : 'Seguir'}<ArrowRight aria-hidden="true" /></button>}
       </div>
       {children}
     </div>

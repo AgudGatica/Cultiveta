@@ -3,6 +3,8 @@ import { X, Droplets, Plus, Trash2, Check, Sparkles, AlertCircle, Save } from 'l
 import { Watering, FertilizationSchedule, WateringProductItem } from '../../types';
 import { wateringService } from '../../services/wateringService';
 import { dec } from '../../utils/formatNumber';
+import { ecInMs, ecProblem, phProblem } from '../../utils/readings';
+import { DecimalInput } from '../common/DecimalInput';
 
 interface AssociateFertilizationModalProps {
   isOpen: boolean;
@@ -105,7 +107,7 @@ export const AssociateFertilizationModal: React.FC<AssociateFertilizationModalPr
           productsUsed: products,
           fertilizationWeekNumber: selectedWeekNum || undefined,
           phIn: phIn !== '' ? Number(phIn) : undefined,
-          ecIn: ecIn !== '' ? Number(ecIn) : undefined,
+          ecIn: ecIn !== '' ? ecInMs(ecIn) : undefined,
           observations: observations.trim() || undefined,
         },
         userId
@@ -234,12 +236,10 @@ export const AssociateFertilizationModal: React.FC<AssociateFertilizationModalPr
 
                       <div className="flex items-center gap-2">
                         <div className="flex items-center gap-1">
-                          <input
-                            type="number"
-                            step="0.1"
-                            min="0.1"
+                          <DecimalInput
+                            min={0}
                             value={p.dosageMlPerL || ''}
-                            onChange={(e) => handleDosageChange(idx, parseFloat(e.target.value) || 0)}
+                            onValue={(v) => handleDosageChange(idx, v || 0)}
                             className="w-16 px-2 py-1 rounded-lg bg-white border border-chip-line text-xs font-bold text-ink text-center"
                           />
                           <span className="text-ink/50 text-xs">ml/L</span>
@@ -280,13 +280,11 @@ export const AssociateFertilizationModal: React.FC<AssociateFertilizationModalPr
                 className="w-full sm:w-28 px-3 py-2 rounded-xl bg-white border border-chip-line text-xs text-ink focus:outline-hidden focus:border-brand"
               />
               <div className="flex items-center gap-2 w-full sm:w-auto">
-                <input
-                  type="number"
-                  step="0.1"
-                  min="0.1"
+                <DecimalInput
+                  min={0}
                   placeholder="ml/L"
                   value={newProductDosage}
-                  onChange={(e) => setNewProductDosage(e.target.value === '' ? '' : parseFloat(e.target.value))}
+                  onValue={setNewProductDosage}
                   className="w-20 px-3 py-2 rounded-xl bg-white border border-chip-line text-xs text-ink focus:outline-hidden focus:border-brand"
                 />
                 <button
@@ -305,28 +303,24 @@ export const AssociateFertilizationModal: React.FC<AssociateFertilizationModalPr
           <div className="grid grid-cols-2 gap-3 pt-2">
             <div>
               <label className="block text-xs font-semibold text-ink/80 mb-1">pH de Solución</label>
-              <input
-                type="number"
-                step="0.05"
-                min="3"
-                max="9"
-                placeholder="ej. 6.3"
+              <DecimalInput
+                min={0}
+                problem={phProblem(phIn)}
+                placeholder="ej. 6,3"
                 value={phIn}
-                onChange={(e) => setPhIn(e.target.value === '' ? '' : parseFloat(e.target.value))}
+                onValue={setPhIn}
                 className="w-full px-3 py-2 rounded-xl bg-white border border-chip-line text-xs text-ink font-semibold focus:outline-hidden focus:border-brand"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-ink/80 mb-1">EC Solución (mS/cm)</label>
-              <input
-                type="number"
-                step="0.05"
-                min="0"
-                max="6"
-                placeholder="ej. 1.6"
+              <label className="block text-xs font-semibold text-ink/80 mb-1">EC de la solución</label>
+              <DecimalInput
+                min={0}
+                problem={ecProblem(ecIn)}
+                placeholder="1,4 o 1400"
                 value={ecIn}
-                onChange={(e) => setEcIn(e.target.value === '' ? '' : parseFloat(e.target.value))}
+                onValue={setEcIn}
                 className="w-full px-3 py-2 rounded-xl bg-white border border-chip-line text-xs text-ink font-semibold focus:outline-hidden focus:border-brand"
               />
             </div>

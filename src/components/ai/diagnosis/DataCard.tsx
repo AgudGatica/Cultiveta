@@ -43,7 +43,7 @@ export const DataCard: React.FC<{ signals: PlantSignals; option: DiagnosisOption
       </ul>
       {missing.length > 0 && (
         <p className="dia-falta sem-sube" style={delay(0.7 + rows.length * 0.25)}>
-          Me faltó saber {missing.length > 1 ? `${missing.slice(0, -1).join(', ')} y ${missing[missing.length - 1]}` : missing[0]}. Si lo anotás, la próxima acierto más.
+          Me faltó saber {missing.length > 1 ? `${missing.slice(0, -1).join(', ')} y ${missing[missing.length - 1]}` : missing[0]}. Si lo anotás, la próxima puedo descartar más cosas.
         </p>
       )}
     </div>

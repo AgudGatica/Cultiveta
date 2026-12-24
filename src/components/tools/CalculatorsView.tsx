@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Calculator, Thermometer, Zap, Droplets, Sliders, Info, ShieldCheck, AlertTriangle } from 'lucide-react';
 import { environmentService } from '../../services/environmentService';
 import { dec } from '../../utils/formatNumber';
+import { DecimalInput } from '../common/DecimalInput';
 
 export const CalculatorsView: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'vpd' | 'nutrients' | 'energy'>('vpd');
@@ -261,12 +262,10 @@ export const CalculatorsView: React.FC = () => {
 
             <div className="flex items-center gap-2">
               <label className="text-xs font-bold text-ink">Litros a preparar:</label>
-              <input
-                type="number"
-                min="1"
-                max="500"
+              <DecimalInput
+                min={0}
                 value={waterTankLiters}
-                onChange={(e) => setWaterTankLiters(parseFloat(e.target.value) || 1)}
+                onValue={(v) => setWaterTankLiters(v || 1)}
                 className="w-20 px-3 py-1.5 rounded-xl bg-icon-bg border border-chip-line font-extrabold text-ink text-sm text-center focus:outline-hidden"
               />
             </div>
@@ -288,17 +287,10 @@ export const CalculatorsView: React.FC = () => {
                     <tr key={idx} className="hover:bg-surface transition-colors">
                       <td className="py-3 px-4 font-bold text-ink">{nut.name}</td>
                       <td className="py-3 px-4">
-                        <input
-                          type="number"
-                          step="0.1"
-                          min="0"
+                        <DecimalInput
+                          min={0}
                           value={nut.mlPerL}
-                          onChange={(e) => {
-                            const val = parseFloat(e.target.value) || 0;
-                            const updated = [...nutrientsList];
-                            updated[idx].mlPerL = val;
-                            setNutrientsList(updated);
-                          }}
+                          onValue={(v) => setNutrientsList(nutrientsList.map((n, i) => (i === idx ? { ...n, mlPerL: v || 0 } : n)))}
                           className="w-20 px-2 py-1 rounded-lg bg-surface border border-line font-semibold text-xs text-ink focus:outline-hidden"
                         />{' '}
                         <span className="text-ink-subtle">ml/L</span>
@@ -381,12 +373,10 @@ export const CalculatorsView: React.FC = () => {
 
               <div className="sm:col-span-2">
                 <label className="block font-bold text-ink mb-1">Costo por kWh ($)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
+                <DecimalInput
+                  min={0}
                   value={kwhCost}
-                  onChange={(e) => setKwhCost(parseFloat(e.target.value) || 0)}
+                  onValue={(v) => setKwhCost(v || 0)}
                   className="w-full px-3 py-2 rounded-xl bg-surface border border-line font-bold text-ink focus:outline-hidden"
                 />
               </div>

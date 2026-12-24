@@ -236,6 +236,7 @@ export const ENVIRONMENT: PlantProblem[] = [
     starts: ['toda'],
     startsText: 'En una parte sola, sin repetirse',
     signs: ['Hojas rajadas o rotas de un solo lado', 'Rama doblada o quebrada', 'El resto de la planta está perfecto'],
+    proof: 'La rama quebrada o la hoja rajada, y nada más raro alrededor.',
     progress: 'No se contagia ni avanza. Una rama quebrada se seca si no se sostiene.',
     causes: ['Viento o ventilador muy fuerte', 'Roce contra la pared o la malla', 'Mascotas', 'Poda o atado reciente'],
     lookAlikes: [

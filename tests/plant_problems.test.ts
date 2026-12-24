@@ -115,9 +115,9 @@ check('4. los textos entran en las tarjetas', () => {
   none(bad);
 });
 
-check('5. en criollo: vos, sin tuteo ni palabras de otro lado', () => {
+check('5. en criollo: vos, sin tuteo, sin palabras de otro lado ni de manual', () => {
   const bad: string[] = [];
-  const foreign = /(?<!\p{L})(tú|debes|puedes|tienes|quieres|haz|pon|riega|revisa|aplica|asegúrate|usted|follaje|grifo|encharcad\p{L}*|maría|marihuana|yerba)(?!\p{L})/iu;
+  const foreign = /(?<!\p{L})(tú|debes|puedes|tienes|quieres|haz|pon|riega|revisa|aplica|asegúrate|usted|follaje|grifo|encharcad\p{L}*|maría|marihuana|yerba|env[eé]s|c[aá]li(?:z|ces)|cloros\p{L}+|necr[oó]\p{L}+|tricomas?|pistilos?|turgente)(?!\p{L})/iu;
   for (const p of PLANT_PROBLEMS) {
     for (const text of texts(p)) if (foreign.test(text)) bad.push(`${p.id}: «${text}»`);
   }
@@ -173,7 +173,7 @@ check('9. solo licencias libres que permiten usarlas en una app paga', () => {
 check('10. las láminas para la IA están, con sus créditos', () => {
   const dir = path.join(ROOT, 'public/diagnostico');
   const sheets = fs.readdirSync(dir).filter((f) => /^lamina-\d\.jpg$/.test(f));
-  if (sheets.length !== 6) throw new Error(`hay ${sheets.length} láminas`);
+  if (sheets.length !== 7) throw new Error(`hay ${sheets.length} láminas`);
   const kb = sheets.reduce((sum, f) => sum + fs.statSync(path.join(dir, f)).size, 0) / 1024;
   if (kb > 3000) throw new Error(`las láminas pesan ${Math.round(kb)} KB`);
   if (!fs.existsSync(path.join(dir, 'creditos.txt'))) throw new Error('faltan los créditos');

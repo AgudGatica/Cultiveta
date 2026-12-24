@@ -1,6 +1,7 @@
 import React, { useId } from 'react';
 import type { LeafLook, LeafMark } from '../../../data/plantProblems';
 import { blob, leafShape, path, seeded, type Leaflet, type LeafShape, type Point } from './leafGeometry';
+import { NodeDrawing } from './NodeDrawing';
 
 const TONE: Record<NonNullable<LeafLook['tone']>, { fill: string; shade: string; vein: string }> = {
   sana: { fill: '#3BAA4C', shade: '#2C8E3E', vein: '#B4E39A' },
@@ -269,8 +270,10 @@ interface LeafDrawingProps {
   animated?: boolean;
 }
 
-/** Una hoja dibujada con las señas de un problema. Es un dibujo: donde hay foto real, se muestra la foto. */
-export const LeafDrawing: React.FC<LeafDrawingProps> = ({ look, level = 1, label, className, animated }) => {
+/** Cómo se ve un problema: una hoja con sus señas o, si es de las flores, un nudo. Es un dibujo: donde hay foto real, se muestra la foto. */
+export const LeafDrawing: React.FC<LeafDrawingProps> = ({ look, ...rest }) => (look.node ? <NodeDrawing node={look.node} label={rest.label} className={rest.className} animated={rest.animated} /> : <Leaf look={look} {...rest} />);
+
+const Leaf: React.FC<LeafDrawingProps> = ({ look, level = 1, label, className, animated }) => {
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
   const shape = leafShape(look.shape);
   const tone = TONE[look.tone || 'sana'];

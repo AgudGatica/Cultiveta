@@ -1,6 +1,7 @@
 /**
  * Las láminas que recibe la IA: cada cuadro lleva abajo el id del problema que muestra. Van las fotos más claras de cada uno
  * (dos o tres si el problema cambia mucho entre vegetativo y flora). Sin foto confiable, la IA se guía por la descripción.
+ * [foto, rótulo] cuando el id no dice lo que hay que mirar en esa lámina.
  */
 export const LAMINAS = [
   {
@@ -24,7 +25,12 @@ export const LAMINAS = [
     fotos: ['aranuela-dano', 'aranuela-bicho', 'acaro-bronceado-punta', 'acaro-bronceado-bicho', 'acaro-blanco-bicho', 'pulgon-tallo', 'pulgon-bicho', 'mosca-grupo', 'trips-dano', 'trips-bicho', 'minador-hoja', 'mosquita-trampa', 'oruga-planta', 'cochinilla-grupo', 'hormiga-corte'],
   },
   {
-    titulo: 'SANA, COSAS NORMALES Y FLORES',
-    fotos: ['sana-planta', 'sana-vege', 'sana-hoja', 'sana-plantula', 'sana-joven', 'vejez-planta', 'violeta-cogollo', 'violeta-cogollo2', 'variegada-hoja', 'variegada-hojas', 'herma-cogollo', 'semillas-cogollo', 'macho-flores', 'macho-bolita', 'madura-cogollo'],
+    titulo: 'SANA Y COSAS NORMALES',
+    fotos: ['sana-planta', 'sana-vege', 'sana-hoja', 'sana-plantula', 'sana-joven', 'vejez-planta', 'vejez-punta', 'violeta-cogollo', 'violeta-cogollo2', 'variegada-hoja', 'variegada-hojas'],
+  },
+  // siempre la última: es la única que viaja cuando preguntan si es macho o hembra
+  {
+    titulo: 'FLORES: MACHO, HEMBRA Y HERMAFRODITA',
+    fotos: ['macho-nudo', 'macho-bolita', 'macho-flores', 'macho-abierta', ['semillas-cogollo', 'semillas (es hembra)'], ['semillas-cascara', 'semillas (es hembra)'], 'hembra-nudo', 'hembra-pelos', ['verde-cogollo', 'hembra en flor'], 'herma-cogollo', 'herma-cerca'],
   },
 ];

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Layers, Save, Tag } from 'lucide-react';
 import { Genetics, PhotoperiodType, DominanceType } from '../../types';
 import { geneticsService } from '../../services/geneticsService';
+import { DecimalInput } from '../common/DecimalInput';
 
 interface GeneticsFormModalProps {
   isOpen: boolean;
@@ -214,28 +215,24 @@ export const GeneticsFormModal: React.FC<GeneticsFormModalProps> = ({
 
             <div>
               <label className="block text-xs font-bold text-ink mb-1">THC (%)</label>
-              <input
-                type="number"
-                step="0.5"
-                min="0"
-                max="40"
+              <DecimalInput
+                min={0}
+                max={40}
                 placeholder="ej. 24"
                 value={thcPercentage}
-                onChange={(e) => setThcPercentage(e.target.value === '' ? '' : parseFloat(e.target.value))}
+                onValue={setThcPercentage}
                 className="w-full px-3 py-2 rounded-2xl bg-surface border border-line text-xs text-ink focus:outline-hidden focus:border-ok-line focus:bg-white"
               />
             </div>
 
             <div>
               <label className="block text-xs font-bold text-ink mb-1">CBD (%)</label>
-              <input
-                type="number"
-                step="0.5"
-                min="0"
-                max="30"
-                placeholder="ej. 0.5"
+              <DecimalInput
+                min={0}
+                max={30}
+                placeholder="ej. 0,5"
                 value={cbdPercentage}
-                onChange={(e) => setCbdPercentage(e.target.value === '' ? '' : parseFloat(e.target.value))}
+                onValue={setCbdPercentage}
                 className="w-full px-3 py-2 rounded-2xl bg-surface border border-line text-xs text-ink focus:outline-hidden focus:border-ok-line focus:bg-white"
               />
             </div>

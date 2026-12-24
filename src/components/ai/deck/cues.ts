@@ -47,6 +47,8 @@ export const CUES: Record<string, Cue> = {
   'dia-corre': (el, pan) => playSound('nota', { pan, volume: 0.45, rate: 2 ** ((el.closest('[data-estado="bien"]') ? 0 : -9) / 12) }),
   // la planta está sana
   'dia-festeja': () => playSound('festejo', { volume: 0.9 }),
+  // eso no es una planta: tres notas que se desinflan
+  'dia-fumada': () => [-2, -5, -10].forEach((tone, i) => playSound('nota', { delay: i * 0.24, volume: 0.6, rate: 2 ** (tone / 12) })),
   // la línea que destapa la foto de ahora y vuelve al medio
   'sem-comparo': () => {
     playSound('baja', { delay: 0.19 });

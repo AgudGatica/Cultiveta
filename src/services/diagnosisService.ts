@@ -60,9 +60,10 @@ export const diagnosisService = {
     return { view: viewOf(record), record, src: record.url, ...(await imageSize(record.url)) };
   },
 
-  /** `past`: lo que ya se le dijo de esta planta (pastForPrompt). */
-  async ask(photos: DiagnosisPhoto[], signals: PlantSignals, answers: PlantAnswers, past: string, signal?: AbortSignal): Promise<DiagnosisAnswer> {
+  /** `past`: lo que ya se le dijo de esta planta (pastForPrompt). `about`: solo si es macho o hembra. */
+  async ask(photos: DiagnosisPhoto[], signals: PlantSignals, answers: PlantAnswers, past: string, signal?: AbortSignal, about?: SavedDiagnosis['about']): Promise<DiagnosisAnswer> {
     const body = {
+      about,
       photos: await Promise.all(
         photos.map(async (p) => (p.file ? { view: p.view, photoBase64OrUrl: await toDataUrl(p.file) } : { view: p.view, storagePath: p.record?.storagePath, photoBase64OrUrl: p.src }))
       ),
@@ -82,7 +83,7 @@ export const diagnosisService = {
   },
 
   /** Lo que queda guardado de un diagnóstico. */
-  async pack(photos: DiagnosisPhoto[], signals: PlantSignals, answers: PlantAnswers, answer: DiagnosisAnswer, cropName?: string): Promise<SavedDiagnosis> {
+  async pack(photos: DiagnosisPhoto[], signals: PlantSignals, answers: PlantAnswers, answer: DiagnosisAnswer, cropName?: string, about?: SavedDiagnosis['about']): Promise<SavedDiagnosis> {
     const shown = await Promise.all(
       photos.map(async ({ view, src, width, height, file }, i): Promise<ShownPhoto> => {
         if (!file) return { view, src, width, height };
@@ -90,7 +91,7 @@ export const diagnosisService = {
         return { view, width: thumb.width, height: thumb.height, src: await toDataUrl(thumb.file) };
       })
     );
-    return { version: 1, answer, signals, answers, cropName, photos: shown };
+    return { version: 1, about, answer, signals, answers, cropName, photos: shown };
   },
 
   /** Lo guarda en la cuenta: aparece en la línea de tiempo y se puede volver a abrir. No espera a la nube. */
@@ -118,8 +119,8 @@ export const diagnosisService = {
     return analysis;
   },
 
-  /** Lo que contestó cuando se le preguntó si acertó. */
-  saveFeedback(id: string, feedback: NonNullable<SavedDiagnosis['feedback']>) {
-    setDoc(doc(db, 'photoAnalyses', id), { diagnosis: { feedback } }, { merge: true }).catch((err) => console.warn('[Diagnóstico] No se pudo guardar la respuesta:', err?.message || err));
+  /** Lo que contestó cuando se le preguntó si acertó, y cuál era si había varias posibilidades. */
+  saveFeedback(id: string, feedback: NonNullable<SavedDiagnosis['feedback']>, was = '') {
+    setDoc(doc(db, 'photoAnalyses', id), { diagnosis: { feedback, was } }, { merge: true }).catch((err) => console.warn('[Diagnóstico] No se pudo guardar la respuesta:', err?.message || err));
   },
 };

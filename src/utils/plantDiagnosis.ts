@@ -2,15 +2,20 @@
  * El diagnóstico de una planta: lo que la IA vio en las fotos, cruzado con los registros del cultivo (plantSignals) y con
  * la base de problemas (src/data/plantProblems).
  *
- * La IA elige qué puede ser y con cuánta certeza; las soluciones, los parecidos y los plazos salen siempre de la base.
+ * La IA cuenta qué ve y qué puede ser. Si se puede afirmar o no lo decide la app (certaintyOf), y las soluciones, los
+ * parecidos y los plazos salen siempre de la base.
  */
 import { plantProblem, stepsFor, type PlantProblem, type ProblemStep } from '../data/plantProblems';
+import type { AIPhotoAnalysis } from '../types';
 import type { PlantAnswers, PlantSignal, PlantSignals } from './plantSignals';
 
+/** alta: se ve la prueba en la foto; media: no se ve, pero algún dato del cultivo lo apoya; baja: es una posibilidad más. */
 export type Certainty = 'alta' | 'media' | 'baja';
 export type PhotoQuality = 'buena' | 'regular' | 'mala';
 /** Qué parte de la planta es la foto. */
-export type PhotoView = 'hoja' | 'planta' | 'enves' | 'otra';
+export type PhotoView = 'hoja' | 'planta' | 'enves' | 'nudo' | 'nudo2' | 'otra';
+/** Qué hay en la foto cuando no es una planta de cannabis. */
+export type NotAPlant = 'otra-planta' | 'comida' | 'animal' | 'persona' | 'armado' | 'objeto' | 'nada';
 
 /** Algo que se ve en una foto, con el recuadro donde está (0 a 1, desde arriba a la izquierda). */
 export interface SeenMark {
@@ -22,9 +27,12 @@ export interface SeenMark {
 
 export interface PossibleProblem {
   id: string;
+  /** Lo que dice la IA: no es lo que se muestra (certaintyOf). */
   certainty: Certainty;
   /** Por qué: lo que se ve y los datos que lo apoyan. */
   why: string;
+  /** Lo que se ve en la foto y lo asegura. */
+  proof?: string;
   /** Lo que no termina de cerrar. */
   doubt?: string;
 }
@@ -32,6 +40,8 @@ export interface PossibleProblem {
 /** La respuesta del servidor, ya revisada (src/server/diagnosis/diagnosisService.ts). */
 export interface DiagnosisAnswer {
   isPlant: boolean;
+  /** Si no es una planta de cannabis, qué es: «un gato negro». */
+  instead?: { kind: NotAPlant; name: string };
   quality: PhotoQuality;
   /** Qué hacer para que la próxima foto se entienda (si no fue buena). */
   photoTip?: string;
@@ -52,6 +62,7 @@ export interface DiagnosisOption {
   problem: PlantProblem;
   certainty: Certainty;
   why: string;
+  proof?: string;
   doubt?: string;
   /** Datos del cultivo que lo apoyan o que no cierran. */
   supports: PlantSignal[];
@@ -59,7 +70,8 @@ export interface DiagnosisOption {
   steps: ProblemStep[];
 }
 
-export type DiagnosisKind = 'problema' | 'sana' | 'normal' | 'sin-planta' | 'foto-mala';
+/** varios: puede ser más de una cosa y no se puede asegurar cuál. normal: se ve claro, y no hay nada que curar. */
+export type DiagnosisKind = 'problema' | 'varios' | 'sana' | 'normal' | 'sin-planta' | 'foto-mala';
 
 export interface Diagnosis {
   kind: DiagnosisKind;
@@ -68,44 +80,47 @@ export interface Diagnosis {
   signals: PlantSignals;
 }
 
-export const CERTAINTY_LABEL: Record<Certainty, string> = { alta: 'Muy probable', media: 'Probable', baja: 'Puede ser' };
-const LEVELS: Certainty[] = ['baja', 'media', 'alta'];
-
-/** Lo que se ve en la foto (bichos, hongos, flores) no lo cambia un registro; lo demás sí. */
-const RECORDS_MATTER = new Set(['carencia', 'exceso', 'riego', 'ambiente']);
+export const CERTAINTY_LABEL: Record<Certainty, string> = { alta: 'Se ve claro', media: 'Cierra con tus datos', baja: 'Puede ser' };
 
 /**
- * Corrige la certeza con los datos: si un registro lo contradice baja un escalón, y si dos o más lo apoyan sin que ninguno
- * lo contradiga, un «puede ser» sube a «probable». La IA ya recibió los datos: esto cubre lo que haya pasado por alto.
+ * Si se puede afirmar. Que la IA esté segura no alcanza: en el examen del 2026-12-24 decía «muy probable» ante una hoja amarilla
+ * y acertaba una de cada seis. Para afirmar hace falta una buena foto, que la base diga qué hay que ver (las carencias no lo
+ * tienen: se parecen demasiado entre ellas) y que la IA cuente dónde lo ve, sin nada que no cierre. Lo demás «puede ser», y va
+ * antes si algún dato del cultivo lo apoya y ninguno lo contradice.
  */
-export function refineCertainty(problem: PlantProblem, certainty: Certainty, supports: number, against: number): Certainty {
-  if (!RECORDS_MATTER.has(problem.group)) return certainty;
-  const level = LEVELS.indexOf(certainty);
-  if (against > supports) return LEVELS[Math.max(0, level - 1)];
-  if (supports >= 2 && against === 0 && level === 0) return 'media';
-  return certainty;
+export function certaintyOf(problem: PlantProblem, said: PossibleProblem, supports: number, against: number, quality: PhotoQuality = 'buena'): Certainty {
+  const good = quality === 'buena';
+  if (problem.id === 'sana') return good ? 'alta' : 'baja';
+  if (good && problem.proof && said.proof && said.certainty === 'alta' && !said.doubt) return 'alta';
+  return supports > 0 && against === 0 ? 'media' : 'baja';
 }
 
+const ORDER: Record<Certainty, number> = { alta: 3, media: 2, baja: 1 };
+/** Lo que los datos contradicen va último; con lo mismo a favor queda el orden de la IA. */
+const weight = (o: DiagnosisOption) => (o.certainty === 'baja' && o.against.length > o.supports.length ? 0 : ORDER[o.certainty]);
+
 export function buildDiagnosis(answer: DiagnosisAnswer, signals: PlantSignals): Diagnosis {
-  const options = answer.possible
-    .map((p): DiagnosisOption | null => {
-      const problem = plantProblem(p.id);
-      if (!problem) return null;
+  const possible = answer.possible.filter((p) => plantProblem(p.id));
+  let options = possible
+    .map((p): DiagnosisOption => {
+      // «sana» junto con otras posibilidades no es que se vea sana: es que capaz no es nada
+      const problem = plantProblem(p.id === 'sana' && possible.length > 1 ? 'nada-malo' : p.id)!;
       const supports = signals.signals.filter((s) => s.supports.includes(p.id));
       const against = signals.signals.filter((s) => s.against.includes(p.id));
+      const certainty = certaintyOf(problem, p, supports.length, against.length, answer.quality);
       return {
         problem,
-        certainty: refineCertainty(problem, p.certainty, supports.length, against.length),
+        certainty,
         why: p.why,
+        proof: p.proof,
         doubt: p.doubt,
         supports,
         against,
-        steps: stepsFor(problem, signals.method),
+        steps: certainty !== 'alta' && problem.ifUnsure ? problem.ifUnsure : stepsFor(problem, signals.method),
       };
     })
-    .filter((o): o is DiagnosisOption => o !== null)
-    // con la misma certeza queda el orden de la IA
-    .sort((a, b) => LEVELS.indexOf(b.certainty) - LEVELS.indexOf(a.certainty));
+    .sort((a, b) => weight(b) - weight(a));
+  if (options[0]?.certainty === 'alta') options = options.filter((o) => o.problem.id !== 'nada-malo');
 
   const first = options[0];
   const kind: DiagnosisKind = !answer.isPlant
@@ -114,9 +129,11 @@ export function buildDiagnosis(answer: DiagnosisAnswer, signals: PlantSignals): 
       ? 'foto-mala'
       : first.problem.id === 'sana'
         ? 'sana'
-        : first.problem.urgency === 0
-          ? 'normal'
-          : 'problema';
+        : first.certainty !== 'alta'
+          ? 'varios'
+          : first.problem.urgency === 0
+            ? 'normal'
+            : 'problema';
   return { kind, options, answer, signals };
 }
 
@@ -133,6 +150,8 @@ export interface ShownPhoto {
 /** Todo lo que se guarda para poder volver a abrir un diagnóstico igual que la primera vez. */
 export interface SavedDiagnosis {
   version: 1;
+  /** Se le sacó la foto para saber si es macho o hembra. */
+  about?: 'sexo';
   answer: DiagnosisAnswer;
   signals: PlantSignals;
   answers: PlantAnswers;
@@ -142,28 +161,52 @@ export interface SavedDiagnosis {
   photos: ShownPhoto[];
   /** Qué contestó cuando se le preguntó si acertó. */
   feedback?: 'si' | 'mas-o-menos' | 'no';
+  /** Cuál de las posibilidades era al final, si después lo supo y lo contó. */
+  was?: string;
 }
 
-/** El texto corto de un diagnóstico, para la lista y la línea de tiempo: «Muy probable: Falta de magnesio». */
-export function diagnosisHeadline(d: Diagnosis): string {
-  if (d.kind === 'sin-planta') return 'No se ve una planta';
-  if (d.kind === 'foto-mala') return 'La foto no alcanzó';
-  const o = d.options[0];
-  return d.kind === 'problema' ? `${CERTAINTY_LABEL[o.certainty]}: ${o.problem.name}` : o.problem.name;
+/** «falta de magnesio, exceso de riego u oídio». */
+const either = (names: string[]) =>
+  names
+    .map((name) => name.charAt(0).toLowerCase() + name.slice(1))
+    .reduce((text, name, i) => (!i ? name : i < names.length - 1 ? `${text}, ${name}` : `${text} ${/^h?o/.test(name) ? 'u' : 'o'} ${name}`), '');
+
+/** No se ve nada raro, pero la foto o la luz no alcanzan para decir que está sana. */
+export const looksFine = (d: Diagnosis) => d.kind === 'sana' && d.options[0].certainty !== 'alta';
+
+/** El diagnóstico en una línea: «Oídio» si se ve claro; si no, «Puede ser falta de magnesio o falta de potasio». */
+export function inBrief(d: Diagnosis): string {
+  if (looksFine(d)) return 'Nada raro a la vista';
+  return d.kind === 'varios' ? `Puede ser ${either(d.options.map((o) => o.problem.name))}` : d.options[0]?.problem.name || '';
+}
+
+/** Lo mismo, de uno guardado. */
+export const savedInBrief = (a: AIPhotoAnalysis) => (a.diagnosis ? inBrief(buildDiagnosis(a.diagnosis.answer, a.diagnosis.signals)) : a.possibleCauses[0] || '');
+
+/** Lo que se dijo, en párrafos: para el chat (con negritas y los pasos en corto) y para el diario. */
+export function explained(d: Diagnosis, style: 'chat' | 'diario', focus = d.options[0]): string[] {
+  const { kind, options, answer } = d;
+  const chat = style === 'chat';
+  const reasons = (list: DiagnosisOption[]) =>
+    list.map((o) => `- ${chat ? `**${o.problem.name}**` : o.problem.name}${o.certainty === 'media' ? ' (cierra con tus datos)' : ''}: ${o.why}`).join('\n');
+  if (looksFine(d)) return [answer.summary, `No le veo nada raro, pero con esta foto no lo puedo asegurar. ${answer.photoTip || ''}`.trim()];
+  if (!focus || kind === 'sana') return [answer.summary];
+  if (kind === 'varios') return [answer.summary, `Con la foto sola no se puede asegurar. Puede ser:\n${reasons(options)}`, `Para salir de la duda:\n${focus.problem.confirm.map((c) => `- ${c}`).join('\n')}`];
+  const others = options.slice(1);
+  return [
+    answer.summary,
+    `${chat ? `**${options[0].problem.name}**` : options[0].problem.name}, se ve claro: ${options[0].proof || options[0].why}`,
+    ...(others.length ? [`Además puede ser:\n${reasons(others)}`] : []),
+    `Qué hacer:\n${options[0].steps.map((s, i) => `${i + 1}. ${s.title}${chat ? '' : `. ${s.detail}`}`).join('\n')}`,
+  ];
 }
 
 /** El diagnóstico contado en un mensaje, para seguir la charla en el chat. */
 export function diagnosisForChat(saved: SavedDiagnosis): string {
-  const { options, kind } = buildDiagnosis(saved.answer, saved.signals);
+  const d = buildDiagnosis(saved.answer, saved.signals);
   const plant = saved.cropName ? `tu **${saved.cropName}**` : 'tu planta';
-  if (!options.length) return `Miré la foto de ${plant}, pero no llegué a ver bien qué le pasa. Contame vos: ¿qué le notás?`;
-  if (kind === 'sana') return `Miré ${plant} y la veo **sana**. ${saved.answer.summary}\n\n¿Qué querés saber?`;
-  const [first, ...others] = options;
-  return [
-    `Miré la foto de ${plant}. ${saved.answer.summary}`,
-    `**${first.problem.name}** (${CERTAINTY_LABEL[first.certainty].toLowerCase()}): ${first.why}`,
-    others.length ? `También podría ser ${others.map((o) => o.problem.name.toLowerCase()).join(' o ')}.` : '',
-    `Qué hacer:\n${first.steps.map((step, i) => `${i + 1}. ${step.title}`).join('\n')}`,
-    '¿Qué te quedó dando vueltas?',
-  ].filter(Boolean).join('\n\n');
+  if (!d.options.length) return `Miré la foto de ${plant}, pero no llegué a ver bien qué le pasa. Contame vos: ¿qué le notás?`;
+  const [first, ...rest] = explained(d, 'chat');
+  const sure = d.kind === 'sana' && !looksFine(d);
+  return [sure ? `Miré ${plant} y la veo **sana**. ${first}` : `Miré la foto de ${plant}. ${first}`, ...rest, sure ? '¿Qué querés saber?' : '¿Qué te quedó dando vueltas?'].join('\n\n');
 }

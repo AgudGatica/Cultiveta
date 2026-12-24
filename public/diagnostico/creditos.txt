@@ -87,19 +87,28 @@ Lámina 5. BICHOS
 - cochinillas (cochinilla-grupo): Joss Carr. iNaturalist. CC BY 4.0. https://www.inaturalist.org/observations/247117747
 - hormigas (hormiga-corte): Thomaz Ricardo Favreto Sinani. iNaturalist. CC BY 4.0. https://www.inaturalist.org/observations/216819756
 
-Lámina 6. SANA, COSAS NORMALES Y FLORES
+Lámina 6. SANA Y COSAS NORMALES
 - sana (sana-planta): Llewellyn y otros, 2023. Plants 12(3):422. CC BY 4.0. https://doi.org/10.3390/plants12030422
 - sana (sana-vege): Ryan Donnelly. iNaturalist. CC BY 4.0. https://www.inaturalist.org/observations/24482352
 - sana (sana-hoja): Joey Santore. iNaturalist. CC BY 4.0. https://www.inaturalist.org/observations/29757822
 - sana (sana-plantula): Trav1085. Wikimedia Commons. CC BY-SA 3.0. https://commons.wikimedia.org/wiki/File:Cannabis_seedling_-_seven_days.jpg
 - sana (sana-joven): Yurii Basov. iNaturalist. CC BY 4.0. https://www.inaturalist.org/observations/45760694
 - envejecimiento (vejez-planta): Llewellyn y otros, 2023. Plants 12(3):422. CC BY 4.0. https://doi.org/10.3390/plants12030422
+- envejecimiento (vejez-punta): Llewellyn y otros, 2023. Plants 12(3):422. CC BY 4.0. https://doi.org/10.3390/plants12030422
 - violeta-natural (violeta-cogollo): Punja y Holmes, 2020. Frontiers in Plant Science 11:718. CC BY 4.0. https://doi.org/10.3389/fpls.2020.00718
 - violeta-natural (violeta-cogollo2): Punja y Holmes, 2020. Frontiers in Plant Science 11:718. CC BY 4.0. https://doi.org/10.3389/fpls.2020.00718
 - variegada (variegada-hoja): Punja y otros, 2023. International Journal of Molecular Sciences 25:14. CC BY 4.0. https://doi.org/10.3390/ijms25010014
 - variegada (variegada-hojas): Punja y otros, 2023. International Journal of Molecular Sciences 25:14. CC BY 4.0. https://doi.org/10.3390/ijms25010014
-- hermafrodita (herma-cogollo): Punja y Holmes, 2020. Frontiers in Plant Science 11:718. CC BY 4.0. https://doi.org/10.3389/fpls.2020.00718
-- hermafrodita (semillas-cogollo): Punja y Holmes, 2020. Frontiers in Plant Science 11:718. CC BY 4.0. https://doi.org/10.3389/fpls.2020.00718
-- macho (macho-flores): Matt Berger. iNaturalist. CC BY 4.0. https://www.inaturalist.org/observations/89996249
+
+Lámina 7. FLORES: MACHO, HEMBRA Y HERMAFRODITA
+- macho (macho-nudo): Sagnik Dutta Roy. iNaturalist. CC BY 4.0. https://www.inaturalist.org/observations/227351740
 - macho (macho-bolita): Алёна Осипова. iNaturalist. CC BY 4.0. https://www.inaturalist.org/observations/185747990
-- cosecha (madura-cogollo): Punja y Holmes, 2020. Frontiers in Plant Science 11:718. CC BY 4.0. https://doi.org/10.3389/fpls.2020.00718
+- macho (macho-flores): Matt Berger. iNaturalist. CC BY 4.0. https://www.inaturalist.org/observations/89996249
+- macho (macho-abierta): Patrick Hacker. iNaturalist. CC BY 4.0. https://www.inaturalist.org/observations/309562460
+- semillas (es hembra) (semillas-cogollo): Punja y Holmes, 2020. Frontiers in Plant Science 11:718. CC BY 4.0. https://doi.org/10.3389/fpls.2020.00718
+- semillas (es hembra) (semillas-cascara): Patrick Hacker. iNaturalist. CC BY 4.0. https://www.inaturalist.org/observations/310210241
+- hembra (hembra-nudo): Swankysweden. Wikimedia Commons. CC BY-SA 4.0. https://commons.wikimedia.org/wiki/File:Cannabis_Plant_Showing_Early_Signs_of_Female_Sex.jpg
+- hembra (hembra-pelos): Joey Santore. iNaturalist. CC BY 4.0. https://www.inaturalist.org/observations/29936172
+- hembra en flor (verde-cogollo): Punja y Holmes, 2020. Frontiers in Plant Science 11:718. CC BY 4.0. https://doi.org/10.3389/fpls.2020.00718
+- hermafrodita (herma-cogollo): Punja y Holmes, 2020. Frontiers in Plant Science 11:718. CC BY 4.0. https://doi.org/10.3389/fpls.2020.00718
+- hermafrodita (herma-cerca): Punja y Holmes, 2020. Frontiers in Plant Science 11:718. CC BY 4.0. https://doi.org/10.3389/fpls.2020.00718

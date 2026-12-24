@@ -172,11 +172,15 @@ export const FOTOS = [
   { id: 'variegada-hojas', p: 'variegada', f: 'punja2023', a: 'ijms-25-00014-g004b.jpg', c: [1.4, 50.6, 49.8, 92.8], t: 'Mitad verde y mitad amarilla, con borde neto', e: 'cualquiera', g: 'inicio', v: 'hoja' },
 
   { id: 'herma-cogollo', p: 'hermafrodita', f: 'punja2020', a: 'fpls-11-00718-g003.jpg', c: [6, 0.6, 50, 27.6], t: '«Bananas» amarillas que salen del cogollo', e: 'flora', g: 'media', v: 'cogollo' },
-  { id: 'herma-cerca', p: 'hermafrodita', f: 'punja2020', a: 'fpls-11-00718-g002.jpg', c: [60, 1, 99.4, 40], t: 'De cerca: estambres amarillos entre los pelos', e: 'flora', g: 'inicio', v: 'cogollo' },
-  { id: 'semillas-cogollo', p: 'hermafrodita', f: 'punja2020', a: 'fpls-11-00718-g009.jpg', c: [52, 0.4, 99.2, 25], t: 'Cogollo lleno de semillas', e: 'flora', g: 'avanzada', v: 'cogollo' },
+  { id: 'herma-cerca', p: 'hermafrodita', f: 'punja2020', a: 'fpls-11-00718-g002.jpg', c: [60, 1, 99.4, 40], t: 'De cerca: bananas amarillas entre los pelos', e: 'flora', g: 'inicio', v: 'cogollo' },
+  { id: 'semillas-cogollo', p: 'semillas', f: 'punja2020', a: 'fpls-11-00718-g009.jpg', c: [52, 0.4, 99.2, 25], t: 'Cogollo lleno de semillas', e: 'flora', g: 'avanzada', v: 'cogollo' },
+  { id: 'semillas-cascara', p: 'semillas', f: 'hacker2', a: 'hembra-43.jpg', dir: 'inaturalist', c: [20, 18, 82, 82], t: 'Cáscaras abiertas que ya soltaron la semilla', e: 'flora', g: 'avanzada', v: 'cogollo' },
 
+  { id: 'macho-nudo', p: 'macho', f: 'duttaRoy', a: 'macho-37.jpg', dir: 'inaturalist', c: [4, 30, 94, 78], t: 'En el nudo: bolitas que cuelgan de un cabito', e: 'cualquiera', g: 'inicio', v: 'tallo' },
   { id: 'macho-flores', p: 'macho', f: 'berger', a: 'cannabis-15.jpg', dir: 'inaturalist', c: [2, 5, 100, 100], t: 'Bolitas en racimo que se abren', e: 'flora', g: 'media', v: 'cogollo' },
   { id: 'macho-bolita', p: 'macho', f: 'osipova', a: 'macho-27.jpg', dir: 'inaturalist', c: [15, 15, 98, 80], t: 'Bolitas colgando en el nudo, sin pelitos', e: 'cualquiera', g: 'inicio', v: 'tallo' },
+  { id: 'macho-abierta', p: 'macho', f: 'hacker', a: 'macho-13.jpg', dir: 'inaturalist', c: [2, 4, 100, 100], t: 'Abierta: cinco pétalos y larga polen', e: 'flora', g: 'avanzada', v: 'cogollo' },
+  { id: 'hembra-nudo', p: 'hembra', f: 'swankysweden', a: 'hembra-nudo.jpg', dir: 'commons', c: [0, 26, 100, 68], t: 'Recién mostrando: pelitos finos en el nudo', e: 'cualquiera', g: 'inicio', v: 'tallo' },
   { id: 'hembra-pelos', p: 'hembra', f: 'santoreFlor', a: 'hembra-02.jpg', dir: 'inaturalist', c: [2, 22, 98, 92], t: 'Pelitos blancos que salen de a dos', e: 'cualquiera', g: 'inicio', v: 'tallo' },
 
   { id: 'madura-cogollo', p: 'cosecha', f: 'punja2020', a: 'fpls-11-00718-g001.jpg', c: [39, 77.2, 66.4, 99.4], t: 'La mayoría de los pelos, marrones y metidos', e: 'flora', g: 'avanzada', v: 'cogollo' },

@@ -23,6 +23,8 @@ import { LivingSoilCard } from './FeedTargetCard';
 import { growMethodOf } from '../../utils/growMethod';
 import { livingSoilGuide } from '../../utils/feedTargets';
 import { dec } from '../../utils/formatNumber';
+import { ecInMs } from '../../utils/readings';
+import { DecimalInput } from '../common/DecimalInput';
 
 interface FertilizationSectionViewProps {
   cultivation: Cultivation;
@@ -291,12 +293,12 @@ export const FertilizationSectionView: React.FC<FertilizationSectionViewProps> =
               <div className="flex items-center gap-4 bg-white/10 backdrop-blur-xs px-4 py-2 rounded-2xl border border-white/20">
                 <div className="text-center">
                   <span className="text-[11px] uppercase font-bold text-white/80 block">Target pH</span>
-                  <span className="text-base font-black text-white">{currentWeekData.targetPh || '6.2 - 6.5'}</span>
+                  <span className="text-base font-black text-white">{currentWeekData.targetPh ? dec(currentWeekData.targetPh) : '6,2–6,5'}</span>
                 </div>
                 <div className="h-6 w-px bg-white/20" />
                 <div className="text-center">
                   <span className="text-[11px] uppercase font-bold text-white/80 block">Target EC</span>
-                  <span className="text-base font-black text-warn-line">{currentWeekData.targetEc ? `${currentWeekData.targetEc} mS` : '1.4 - 1.8'}</span>
+                  <span className="text-base font-black text-warn-line">{currentWeekData.targetEc ? `${dec(ecInMs(currentWeekData.targetEc))} mS` : '1,4–1,8'}</span>
                 </div>
               </div>
             </div>
@@ -354,13 +356,10 @@ export const FertilizationSectionView: React.FC<FertilizationSectionViewProps> =
                   Calcular para tanque de:
                 </span>
                 <div className="flex items-center gap-1.5 bg-black/25 px-3 py-1.5 rounded-2xl border border-white/20">
-                  <input
-                    type="number"
-                    step="0.5"
-                    min="0.5"
-                    max="500"
+                  <DecimalInput
+                    min={0}
                     value={solutionVolumeLiters}
-                    onChange={(e) => setSolutionVolumeLiters(parseFloat(e.target.value) || 1)}
+                    onValue={(v) => setSolutionVolumeLiters(v || 1)}
                     className="w-14 bg-transparent text-white font-black text-sm text-center focus:outline-hidden"
                   />
                   <span className="text-xs font-bold text-warn-line">Litros</span>
@@ -465,11 +464,11 @@ export const FertilizationSectionView: React.FC<FertilizationSectionViewProps> =
 
                 <div className="flex items-center gap-3 text-xs">
                   <span className="text-ink/70">
-                    Target pH: <strong className="text-ink">{activeWeekData.targetPh || '—'}</strong>
+                    Target pH: <strong className="text-ink">{dec(activeWeekData.targetPh)}</strong>
                   </span>
                   <span>·</span>
                   <span className="text-ink/70">
-                    Target EC: <strong className="text-ink">{activeWeekData.targetEc ? `${activeWeekData.targetEc} mS/cm` : '—'}</strong>
+                    Target EC: <strong className="text-ink">{activeWeekData.targetEc ? `${dec(ecInMs(activeWeekData.targetEc))} mS/cm` : '—'}</strong>
                   </span>
                 </div>
               </div>

@@ -14,6 +14,7 @@ export const PESTS: PlantProblem[] = [
     starts: ['abajo', 'medio'],
     startsText: 'Abajo de las hojas, cerca de las venas',
     signs: ['Puntitos claros muy finos, como pinchazos', 'La hoja se pone bronceada o amarilla', 'Telita fina entre hojas y ramas', 'Del lado de abajo, puntitos que caminan'],
+    proof: 'Los puntitos que caminan, o telita fina entre hojas llenas de pinchazos claros. Una telaraña suelta no alcanza.',
     progress: 'En una o dos semanas cubre la planta de telita y seca los cogollos.',
     causes: ['Calor y aire seco', 'Polvo sobre las hojas', 'Entró en ropa, esquejes u otra planta'],
     lookAlikes: [
@@ -22,10 +23,10 @@ export const PESTS: PlantProblem[] = [
       { id: 'acaro-bronceado', how: 'El ácaro bronceado no hace telita y no se ve sin mucho aumento.' },
       { id: 'falta-magnesio', how: 'De lejos se parecen: mirá abajo de la hoja con lupa.' },
     ],
-    confirm: ['Sacudí una hoja sobre un papel blanco: si hay puntitos que caminan, es arañuela.', 'Mirá el envés con la cámara al máximo de zoom o una lupa de 10 aumentos.'],
+    confirm: ['Sacudí una hoja sobre un papel blanco: si hay puntitos que caminan, es arañuela.', 'Mirá las hojas por abajo, con la cámara al máximo de zoom o una lupa de 10 aumentos.'],
     steps: [
       { title: 'Alejala de las otras hoy', detail: 'Y revisá las que estaban al lado. Lavate las manos antes de tocarlas.' },
-      { title: 'Lavá el envés con agua', detail: 'Con un chorro suave por abajo de las hojas: tira la mayoría. En flora avanzada, solo las hojas grandes.' },
+      { title: 'Lavá las hojas por abajo', detail: 'Con un chorro suave de agua: tira la mayoría. En flora avanzada, solo las hojas grandes.' },
       SOAP_STEP,
       { title: 'Bajá el calor y subí la humedad', detail: 'Odia el fresco. En vegetativo, 60 % de humedad y menos de 26 °C la frenan.' },
       { title: 'Soltá ácaros buenos', detail: 'Phytoseiulus persimilis se la come. Sirve también en flora, donde no se puede rociar.' },
@@ -48,6 +49,7 @@ export const PESTS: PlantProblem[] = [
     starts: ['abajo', 'medio', 'arriba'],
     startsText: 'Empieza abajo y sube por el tallo',
     signs: ['Bordes de las hojas doblados hacia arriba', 'Verde grisáceo, opaco, después bronce', 'Hojas quebradizas y cabitos débiles', 'Polvillo dorado en tallos y cogollos'],
+    proof: 'Los ácaros mismos, en una foto con mucho aumento.',
     progress: 'Sube hasta los cogollos, que quedan chicos, secos y sin resina.',
     causes: ['Esquejes o plantas que ya venían con el ácaro', 'Calor con humedad alta', 'Plantas pegadas unas con otras'],
     lookAlikes: [
@@ -81,6 +83,7 @@ export const PESTS: PlantProblem[] = [
     starts: ['arriba'],
     startsText: 'En los brotes nuevos',
     signs: ['Hojas nuevas retorcidas o arrugadas', 'Se ven brillantes, como mojadas', 'Duras y chicas', 'Las hojas grandes siguen bien'],
+    proof: 'Los ácaros mismos, en una foto con mucho aumento.',
     progress: 'Frena el crecimiento y arruina los cogollos nuevos.',
     causes: ['Humedad alta y poca luz', 'Esquejes infestados', 'Lo traen moscas blancas y la ropa'],
     lookAlikes: [
@@ -89,7 +92,7 @@ export const PESTS: PlantProblem[] = [
       { id: 'exceso-riego', how: 'Con agua de más cuelgan todas las hojas, no solo las nuevas.' },
       { id: 'viroide', how: 'El viroide achica toda la planta; el ácaro deforma solo las puntas.' },
     ],
-    confirm: ['Lupa de 40 aumentos o más en el envés de un brote: óvalos transparentes y huevos con puntitos blancos.'],
+    confirm: ['Con lupa de 40 aumentos o más, un brote por abajo: óvalos transparentes y huevos con puntitos blancos.'],
     steps: [
       { title: 'Aislá la planta hoy', detail: 'Y revisá los brotes de las que estaban cerca.' },
       { title: 'Cortá los brotes deformes', detail: 'En bolsa cerrada, a la basura. Ya no se van a enderezar.' },
@@ -114,6 +117,7 @@ export const PESTS: PlantProblem[] = [
     starts: ['tallo', 'abajo', 'arriba'],
     startsText: 'En los tallos y abajo de las hojas',
     signs: ['Grupos de bichitos verdes, amarillos o negros', 'Pielcitas blancas tiradas sobre las hojas', 'Hojas pegajosas y brillantes', 'Hormigas que suben y bajan'],
+    proof: 'Los bichitos en grupo sobre la hoja o el tallo.',
     progress: 'Se multiplican rápido, la planta se debilita y aparece un hongo negro sobre lo pegajoso.',
     causes: ['Exceso de nitrógeno: brotes tiernos', 'Hormigas que los cuidan', 'Plantas vecinas con pulgón'],
     lookAlikes: [
@@ -146,7 +150,8 @@ export const PESTS: PlantProblem[] = [
     summary: 'Polillitas blancas que viven abajo de las hojas y salen volando cuando movés la planta.',
     starts: ['abajo', 'medio'],
     startsText: 'Abajo de las hojas',
-    signs: ['Nubecita blanca al sacudir la planta', 'Puntitos claros y bolitas pegadas en el envés', 'Hojas pegajosas', 'Amarilleo general'],
+    signs: ['Nubecita blanca al sacudir la planta', 'Puntitos claros y bolitas pegadas abajo de la hoja', 'Hojas pegajosas', 'Amarilleo general'],
+    proof: 'Las mosquitas blancas, o sus bolitas pegadas abajo de la hoja.',
     progress: 'Debilita la planta, ensucia los cogollos y puede pasarle virus.',
     causes: ['Calor', 'Plantas de tomate, zapallo o malezas cerca', 'Poco movimiento de aire'],
     lookAlikes: [
@@ -179,6 +184,7 @@ export const PESTS: PlantProblem[] = [
     starts: ['medio', 'arriba'],
     startsText: 'Arriba de las hojas, muchas veces junto a las venas',
     signs: ['Manchitas plateadas o blancas, como raspones', 'Puntitos negros al lado: es su caca', 'Hojas nuevas deformes', 'Bichitos alargados de 1 a 2 mm que corren'],
+    proof: 'El bicho finito y alargado, o raspones plateados con puntitos negros al lado.',
     progress: 'Los raspones se juntan, la hoja se seca y se meten en los cogollos.',
     causes: ['Tiempo cálido y seco', 'Tierra reusada: las crías pasan un tiempo ahí', 'Flores y malezas cerca'],
     lookAlikes: [
@@ -211,6 +217,7 @@ export const PESTS: PlantProblem[] = [
     starts: ['medio', 'abajo'],
     startsText: 'Adentro de las hojas grandes',
     signs: ['Caminitos claros que dan vueltas', 'El caminito se ensancha hacia una punta', 'Se ven a trasluz'],
+    proof: 'Los caminitos claros que dan vueltas adentro de la hoja.',
     progress: 'Si son muchos, la hoja se seca. Raro que afecte a la planta entera.',
     causes: ['Una mosquita que pone huevos en la hoja', 'Huerta o malezas cerca'],
     lookAlikes: [
@@ -240,6 +247,7 @@ export const PESTS: PlantProblem[] = [
     starts: ['raiz'],
     startsText: 'En la superficie de la tierra',
     signs: ['Mosquitas negras que caminan y vuelan bajo', 'Larvas blancas con cabeza negra en la tierra', 'Tierra siempre húmeda, a veces verde', 'Plántulas frenadas'],
+    proof: 'Las mosquitas negras sobre la tierra, o sus larvas.',
     progress: 'En plantas grandes molestan; a una plántula la pueden matar.',
     causes: ['Regar antes de que seque', 'Tierra con materia sin compostar', 'Bolsa de tierra que ya venía con huevos'],
     lookAlikes: [
@@ -271,6 +279,7 @@ export const PESTS: PlantProblem[] = [
     starts: ['cogollo', 'medio'],
     startsText: 'En los cogollos y las hojas',
     signs: ['Agujeros en las hojas', 'Bolitas oscuras sobre hojas o cogollos', 'Una parte del cogollo se pone marrón de golpe', 'Polillas a la tardecita'],
+    proof: 'La oruga, o sus bolitas oscuras al lado de lo comido.',
     progress: 'Ahuecan el cogollo por dentro y se pudre en pocos días.',
     causes: ['Polillas que ponen huevos de noche', 'Cultivo de exterior a fin de verano'],
     lookAlikes: [
@@ -300,8 +309,9 @@ export const PESTS: PlantProblem[] = [
     group: 'bicho',
     summary: 'Parecen algodones o escamas pegadas. Chupan savia, caminan muy lento y se esconden en los nudos.',
     starts: ['tallo', 'abajo'],
-    startsText: 'En los nudos, los tallos y el envés',
+    startsText: 'En los nudos, los tallos y abajo de las hojas',
     signs: ['Bolitas de algodón en los nudos', 'O escamitas marrones pegadas al tallo', 'Hojas pegajosas', 'Hormigas alrededor'],
+    proof: 'Las bolitas de algodón o las escamas, pegadas al tallo o a la hoja.',
     progress: 'Avanzan lento, pero debilitan la planta y ensucian los cogollos.',
     causes: ['Plantas de interior infestadas cerca', 'Hormigas que las llevan'],
     lookAlikes: [
@@ -332,6 +342,7 @@ export const PESTS: PlantProblem[] = [
     starts: ['toda'],
     startsText: 'En los bordes de las hojas',
     signs: ['Medialunas prolijas en el borde', 'Pasa de un día para el otro', 'Hilera de hormigas con pedacitos verdes', 'Quedan solo los cabitos'],
+    proof: 'Las hormigas con los pedacitos, o medialunas prolijas en el borde de varias hojas.',
     progress: 'Vuelven todas las noches por el mismo camino hasta terminarla.',
     causes: ['Hormiguero cerca, en exterior o balcón'],
     lookAlikes: [
@@ -363,6 +374,7 @@ export const PESTS: PlantProblem[] = [
     starts: ['abajo'],
     startsText: 'En las hojas de abajo y las plántulas',
     signs: ['Agujeros grandes, de bordes irregulares', 'Rastro brillante y seco', 'Pasa después de lluvia o riego'],
+    proof: 'El caracol o la babosa, o su rastro brillante.',
     progress: 'A una planta grande le hacen poco; a una plántula la terminan en una noche.',
     causes: ['Humedad y lugares donde esconderse de día', 'Riego a la tardecita'],
     lookAlikes: [

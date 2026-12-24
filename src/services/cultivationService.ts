@@ -21,6 +21,7 @@ import { daysBetween, getLocalTodayDateOnly } from '../utils/growthStageUtils';
 import { authFetch } from './apiClient';
 import { evaluateEnvironmentReading, PH_ALERT_MIN, PH_ALERT_MAX, EC_HIGH_MS } from '../utils/agronomicThresholds';
 import { growMethodOf } from '../utils/growMethod';
+import { dec } from '../utils/formatNumber';
 import { cloudWrite } from './cloudWrite';
 
 export const cultivationService = {
@@ -239,10 +240,10 @@ export const cultivationService = {
     const phMax = method === 'hidro' ? 6.5 : PH_ALERT_MAX;
     if (latestWatering && method !== 'living_soil') {
       if (latestWatering.phIn && (latestWatering.phIn < phMin || latestWatering.phIn > phMax)) {
-        issues.push(`pH de riego fuera del rango recomendado (${latestWatering.phIn})`);
+        issues.push(`pH de riego fuera del rango recomendado (${dec(latestWatering.phIn)})`);
       }
       if (latestWatering.ecIn && latestWatering.ecIn > EC_HIGH_MS) {
-        issues.push(`EC de riego elevada (${latestWatering.ecIn} mS/cm)`);
+        issues.push(`EC de riego elevada (${dec(latestWatering.ecIn)} mS/cm)`);
       }
     }
 

@@ -244,6 +244,16 @@
   }
 }
 
+/* Un aviso sobre lo que se está escribiendo espera a que se termine: para poner 1400 se pasa por 14 */
+.cultiveta-aviso-calmo {
+  animation: cultiveta-aviso-calmo 0.15s 0.7s both;
+}
+@keyframes cultiveta-aviso-calmo {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Quien pidió menos movimiento en el celular no ve animaciones */
 @media (prefers-reduced-motion: reduce) {
   *,
