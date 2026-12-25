@@ -340,6 +340,7 @@
 .dia-datos[data-llena] ul { gap: calc(3.4 * var(--t)); }
 .dia-dato-nombre { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 0.6em; font-size: calc(4 * var(--u)); font-weight: 600; line-height: 1.15; }
 .dia-dato-nombre b { margin-left: 0.15em; font: 400 calc(5.6 * var(--u)) / 1.05 var(--cartel); }
+.dia-datos[data-solo-foto] b { margin-left: 0; }
 .dia-dato-estado { padding: 0.1em 0.5em 0.2em; background: #FF2E93; color: #111; font-size: calc(3.8 * var(--u)); font-weight: 750; }
 [data-estado='bien'] .dia-dato-estado { background: #FFFDF4; }
 [data-estado='ojo'] .dia-dato-estado { background: #E8FF3A; }

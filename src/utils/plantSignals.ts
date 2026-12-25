@@ -392,11 +392,17 @@ export function plantSignals(crop: Cultivation, records: CropRecords, answers: P
   }
 }
 
+/** Lo que se sabe de una planta que no está en sus cultivos: solo lo que contestó. */
+const strangerSignals = (answers: PlantAnswers, now: Date) =>
+  plantSignals({ id: '', userId: '', name: '', geneticsName: '', startDate: getLocalTodayDateOnly(now), type: 'Indoor', plantCount: 1, currentStage: 'Vegetativo' } as Cultivation, { waterings: [], envRecords: [] }, answers, now);
+
+/** Qué conviene anotar y para qué sirve cada cosa: lo que se muestra cuando no hay ningún dato. */
+export const worthNoting = () => strangerSignals({}, new Date()).signals.filter((s) => s.status === 'falta');
+
 /** Si no eligió un cultivo, solo cuenta lo que contestó (sin etapa ni registros). */
 export function looseSignals(answers: PlantAnswers, now: Date = new Date()): PlantSignals {
-  const crop = { id: '', userId: '', name: '', geneticsName: '', startDate: getLocalTodayDateOnly(now), type: 'Indoor', plantCount: 1, currentStage: 'Vegetativo' } as Cultivation;
   const told: Partial<Record<SignalId, boolean>> = { maceta: !!answers.soil, ph: isNum(answers.ph), agua: !!answers.water, comida: !!answers.feeding?.length, cambio: true };
-  const all = plantSignals(crop, { waterings: [], envRecords: [] }, answers, now);
+  const all = strangerSignals(answers, now);
   return { ...all, stageText: '', signals: all.signals.filter((s) => told[s.id]) };
 }
 

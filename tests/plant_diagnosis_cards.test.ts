@@ -13,6 +13,7 @@
  *  8. Salir de la cámara sin sacar nada no cierra la ventana.
  *  9. La tarjeta de Cultiveta IA muestra los últimos y los vuelve a abrir.
  * 10. En el chat: el diagnóstico queda como mensaje y viaja con la próxima pregunta; la cámara lleva lo que ya se escribió.
+ * 11. Sin elegir un cultivo ni contestar nada, ninguna tarjeta queda solo con el título.
  */
 import './helpers/setupDom';
 import './helpers/ignoreCss';
@@ -24,7 +25,7 @@ import { diagnosisService, type DiagnosisPhoto } from '../src/services/diagnosis
 import { taskService } from '../src/services/taskService';
 import type { AIPhotoAnalysis, Cultivation, Watering } from '../src/types';
 import { diagnosisForChat, type DiagnosisAnswer, type SavedDiagnosis } from '../src/utils/plantDiagnosis';
-import { plantSignals } from '../src/utils/plantSignals';
+import { looseSignals, plantSignals } from '../src/utils/plantSignals';
 import { addDays, getLocalTodayDateOnly } from '../src/utils/growthStageUtils';
 
 let passed = 0;
@@ -296,6 +297,22 @@ async function run() {
     equal(opened, [{ cropId: 'c1', question: '¿Esto es normal?' }]);
     aiService.askAssistant = realAsk;
     await m.end();
+  });
+
+  await check('11. Sin elegir un cultivo ni contestar nada, ninguna tarjeta queda solo con el título', async () => {
+    const oneLeaf = answer([{ id: 'sana', certainty: 'baja', why: '', doubt: 'Es una hoja sola.' }]);
+    const male = answer([{ id: 'macho', certainty: 'alta', why: '', proof: 'Racimos de bolitas lisas.' }]);
+    for (const a of [two, oneLeaf, male]) {
+      const alone: SavedDiagnosis = { ...saved(a), signals: looseSignals({}), cropName: undefined };
+      const m = await mount(flow({ cultivations: [], start: { saved: { id: 'd3', userId: 'u1', cultivationId: '', diagnosis: alone } as AIPhotoAnalysis } }));
+      for (const id of m.ids()) {
+        const card = (await m.card(id!)).cloneNode(true) as HTMLElement;
+        card.querySelector('.dia-tarjeta-titulo')?.remove();
+        assert(card.textContent!.trim().length > 25, `con ${a.possible[0].id}, la tarjeta «${id}» quedó vacía`);
+      }
+      assert(/solo la foto/.test((await m.card('datos')).textContent!), 'no dice que miró solo la foto');
+      await m.end();
+    }
   });
 
   console.log(`\nResultado "Qué le pasa a tu planta": ${passed} pasadas, ${failed} fallidas`);

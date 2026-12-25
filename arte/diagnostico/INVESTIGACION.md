@@ -239,9 +239,12 @@ Se le pasaron a la IA fotos de internet con licencia libre, y se comparó con lo
 - **Tercera vez, el 25 de diciembre, con la app publicada tal cual y una foto por consulta:** contestó 9, y las 9 como se esperaba
   (lo esperado se escribió antes). Seis no las había visto nunca. Un macho, una hembra y unas semillas los afirmó, y era así.
   Ante hojas amarillas, violetas o manchadas nombró dos o tres motivos, y con luz violeta pidió otra foto.
-- **Lo que mostró esa tercera vez, corregido y sin medir todavía:** la app decía «¡Se ve sana!» aunque la IA aclarara que no era
+- **Lo que mostró esa tercera vez, ya corregido:** la app decía «¡Se ve sana!» aunque la IA aclarara que no era
   seguro (entre la segunda vez y esta, lo aclaró 12 de las 13 veces que lo dijo); a un cogollo ya cortado lo dio por sano y sin
   moho; se le escaparon tres palabras de manual, y una consulta se perdió porque el servidor no llegó a Google por un instante.
+- **Cuarta vez, el mismo 25 de diciembre, con esas correcciones publicadas:** 4 fotos, las 4 como se esperaba. Un cogollo cortado:
+  «ya está cosechado». Una hoja suelta: «no veo nada raro», y pidió la planta entera. Dos que nunca había visto: plantas enteras
+  con luz blanca, «¡Se ve sana!», y un cogollo vivo de cerca, que no confundió con uno cortado y del que no afirmó nada.
 - **Límite de la medida:** son pocas fotos. Las 28 de la segunda vez fueron de a 4 u 8 por consulta, con menos detalle que en la
   app y casi todas sin las láminas. Y ninguna mide lo que ayudan los registros del cultivo.
 

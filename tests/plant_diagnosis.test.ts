@@ -8,7 +8,7 @@ import { diagnosisParts, diagnosisPrompt, parseDiagnosis, problemTable, readSex,
 import { DIAGNOSABLE, plantProblem } from '../src/data/plantProblems';
 import { notAPlant } from '../src/components/ai/diagnosis/notAPlant';
 import { buildDiagnosis, certaintyOf, diagnosisForChat, inBrief, type DiagnosisAnswer, type PossibleProblem, type SavedDiagnosis } from '../src/utils/plantDiagnosis';
-import { answersForPrompt, looseSignals, pastForPrompt, plantSignals, signalsForPrompt, type PlantAnswers, type PlantSignals } from '../src/utils/plantSignals';
+import { answersForPrompt, looseSignals, pastForPrompt, plantSignals, signalsForPrompt, worthNoting, type PlantAnswers, type PlantSignals } from '../src/utils/plantSignals';
 import { addDays, getLocalTodayDateOnly } from '../src/utils/growthStageUtils';
 import type { AIPhotoAnalysis, Cultivation, EnvironmentRecord, Watering } from '../src/types';
 
@@ -308,7 +308,8 @@ check('29. sin elegir un cultivo se usa solo lo que contó', () => {
   const s = looseSignals({ ph: 5.2, soil: 'empapada', feeding: ['floracion'] });
   ok(s.signals.some((x) => x.id === 'ph') && s.stageText === '', JSON.stringify(s));
   ok(!/semana|Etapa/.test(signalsForPrompt(s)), signalsForPrompt(s));
-  equal(looseSignals({}).signals.filter((x) => x.status !== 'falta'), []);
+  equal(looseSignals({}).signals, [], 'sin contestar nada no se inventa ninguno');
+  equal(worthNoting().map((x) => x.id), ['riego', 'ph', 'comida', 'temperatura'], 'qué conviene anotar');
 });
 
 check('30. lo que contó viaja en palabras', () => {
