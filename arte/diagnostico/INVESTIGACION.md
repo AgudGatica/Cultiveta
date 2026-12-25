@@ -51,6 +51,9 @@ De PMC6811654 no se usan los paneles 1E, 2A, 2D, 2E, 2G y 3A (son prestados).
   la app nombra dos o tres y dice qué mirar para saber cuál es.
 - **Lo que se ve, sí:** un bicho, un hongo, las flores macho, una semilla. Cada uno de esos problemas dice en la base qué tiene
   que verse (`proof`), y la IA tiene que contar dónde lo ve.
+- **«Sana» cumple lo mismo:** se tiene que ver la planta entera, o buena parte, y la IA no puede tener ningún «pero». Con una hoja
+  suelta la app dice «no veo nada raro» y qué falta ver.
+- **Un cogollo ya cortado no se revisa:** con una foto no se puede decir que no tenga moho, y si tiene no se fuma [GW2].
 - **Con una foto que no es buena, nada:** borrosa, oscura o con luz violeta o amarilla no se afirma ni que está sana.
 - **Un dato anotado que contradice baja la certeza**, salvo que el bicho o el hongo esté a la vista.
 
@@ -232,8 +235,15 @@ Se le pasaron a la IA fotos de internet con licencia libre, y se comparó con lo
 - **Segunda vez, 28 fotos sin rótulo, con las reglas nuevas:** los 6 que no eran cannabis (un gato, una hamburguesa, un porro, un
   arce, un vitex y un tomate) los reconoció. Los 7 que dijo «macho» lo eran. No afirmó ninguna carencia.
 - **Lo que falló esa segunda vez, ya corregido:** festejó «se ve sana» con luz violeta, no sabía decir «tiene semillas» y contó
-  pelitos que en la foto no se ven. Las correcciones todavía no se midieron.
-- **Límite de la medida:** las 28 fueron de a 4 u 8 por consulta, con menos detalle que en la app y casi todas sin las láminas.
+  pelitos que en la foto no se ven.
+- **Tercera vez, el 25 de diciembre, con la app publicada tal cual y una foto por consulta:** contestó 9, y las 9 como se esperaba
+  (lo esperado se escribió antes). Seis no las había visto nunca. Un macho, una hembra y unas semillas los afirmó, y era así.
+  Ante hojas amarillas, violetas o manchadas nombró dos o tres motivos, y con luz violeta pidió otra foto.
+- **Lo que mostró esa tercera vez, corregido y sin medir todavía:** la app decía «¡Se ve sana!» aunque la IA aclarara que no era
+  seguro (entre la segunda vez y esta, lo aclaró 12 de las 13 veces que lo dijo); a un cogollo ya cortado lo dio por sano y sin
+  moho; se le escaparon tres palabras de manual, y una consulta se perdió porque el servidor no llegó a Google por un instante.
+- **Límite de la medida:** son pocas fotos. Las 28 de la segunda vez fueron de a 4 u 8 por consulta, con menos detalle que en la
+  app y casi todas sin las láminas. Y ninguna mide lo que ayudan los registros del cultivo.
 
 ## Fuentes
 

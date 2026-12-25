@@ -18,6 +18,7 @@ export const NORMAL: PlantProblem[] = [
     starts: ['toda'],
     startsText: 'De arriba a abajo',
     signs: ['Verde parejo', 'Hojas abiertas hacia la luz', 'Sin manchas ni puntas quemadas', 'Brotes nuevos sanos'],
+    proof: 'La planta entera, o buena parte, con luz blanca: verde pareja y sin manchas, puntas quemadas ni bichos. Una hoja suelta no alcanza.',
     progress: 'Va a seguir creciendo bien si no le cambiás lo que le funciona.',
     causes: ['La estás cuidando bien'],
     lookAlikes: [
@@ -32,7 +33,7 @@ export const NORMAL: PlantProblem[] = [
       { title: 'Mirá abajo de las hojas', detail: 'Una vez por semana: los bichos se frenan fácil cuando son pocos.' },
     ],
     ifUnsure: [
-      { title: 'Sacale otra foto', detail: 'De día o con luz blanca, cerca y enfocada: así se ven los colores de verdad.' },
+      { title: 'Sacale otra foto', detail: 'A la planta entera, de día o con luz blanca: así se ve cómo está el resto y de qué color es de verdad.' },
       { title: 'Mirá abajo de las hojas', detail: 'Ahí arrancan los bichos, y en una foto de arriba no se ven.' },
       { title: 'No le cambies nada', detail: 'Sin una seña clara, tocar algo es más riesgo que esperar.' },
     ],

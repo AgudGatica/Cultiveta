@@ -28,6 +28,7 @@ import webpush from 'web-push';
 import { FirestorePushStore, MemoryPushStore, PushError, PushService, vapidKeysFromSecret, type ClimateAlertInput, type DayData, type PushSender } from './src/server/push/pushService';
 import { FirestoreRecapStore, MemoryRecapStore, WeeklyRecapService, pairPrompt, parseComment } from './src/server/recap/weeklyRecapService';
 import { MAX_PAIRS, type WeekRange, type WeekRecords } from './src/utils/weeklyRecap';
+import { tryTwice } from './src/server/tryTwice';
 import { MAX_PHOTOS, diagnosisParts, parseDiagnosis, referenceSheets, type DiagnosisRequest } from './src/server/diagnosis/diagnosisService';
 import { parseSex, sexParts } from './src/server/diagnosis/sexService';
 import { addDays } from './src/utils/growthStageUtils';
@@ -299,6 +300,8 @@ function getAIClient(): GoogleGenAI {
       throw new Error('GEMINI_API_KEY is not configured');
     }
     aiClient = new GoogleGenAI({ apiKey });
+    const { generateContent } = aiClient.models;
+    aiClient.models.generateContent = (params) => tryTwice(() => generateContent(params));
   }
   return aiClient;
 }

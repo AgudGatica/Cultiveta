@@ -115,7 +115,7 @@ async function run() {
 
   await check('2. Sana, normal, foto mala y sin planta', async () => {
     const see1 = async (a: DiagnosisAnswer) => { const m = await mount(reopen(saved(a))); const r = [m.ids().join(' '), m.container.querySelector('.sem-tarjeta')!.textContent || '']; await m.end(); return r; };
-    const [healthy, cover] = await see1(answer([{ id: 'sana', certainty: 'alta', why: '' }]));
+    const [healthy, cover] = await see1(answer([{ id: 'sana', certainty: 'alta', why: '', proof: 'Verde pareja y sin manchas.' }]));
     equal(healthy, 'portada vi datos hacer cierre');
     assert(/sana/i.test(cover), cover);
     assert(/Todavía/i.test((await see1(answer([{ id: 'sexo-no-se-ve', certainty: 'alta', why: '', proof: 'Los nudos, sin flores.' }])))[1]), 'normal');

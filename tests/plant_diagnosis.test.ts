@@ -249,7 +249,7 @@ check('24. sin problemas elegidos, sin JSON o sin nada visto da error; una foto 
   equal(parseDiagnosis(answer({ posibles: [], calidad: 'mala' }), 1).possible, []);
   equal(parseDiagnosis(answer({ posibles: [], tipo: 'maceta' }), 1).quality, 'mala', 'una maceta sola');
   const cat = parseDiagnosis(answer({ posibles: [], tipo: 'animal', queEs: 'un gato negro' }), 1);
-  equal([cat.isPlant, cat.instead, cat.possible], [false, { kind: 'animal', name: 'un gato negro' }, []]);
+  equal([cat.isPlant, cat.instead, cat.possible], [false, { kind: 'animal', name: 'Un gato negro' }, []]);
 });
 
 console.log('🩺 El resultado');
@@ -270,7 +270,7 @@ check('26. afirma solo si es algo que se ve en una foto y la IA cuenta dónde; u
   equal(says('aranuela', { certainty: 'alta' }), 'baja', 'sin contar dónde lo ve');
   equal(says('aranuela', { ...sure, doubt: 'No se ven bichos.' }), 'baja', 'con algo que no cierra');
   equal([says('falta-magnesio', sure), says('falta-magnesio', sure, 2), says('falta-magnesio', sure, 2, 1)], ['baja', 'media', 'baja']);
-  equal(says('sana', {}), 'alta');
+  equal([says('sana', { certainty: 'alta', proof: 'Se ve entera, verde y sin manchas.' }), says('sana', { certainty: 'alta' }), says('sana', { doubt: 'Es una hoja suelta.' })], ['alta', 'baja', 'baja'], '«sana» cumple la misma regla');
   const blurry = (id: string, supports = 0) => certaintyOf(plantProblem(id)!, { id, why: '', ...sure }, supports, 0, 'regular');
   equal([blurry('aranuela'), blurry('aranuela', 1), blurry('sana')], ['baja', 'media', 'baja'], 'con una foto regular');
 });
@@ -287,8 +287,9 @@ check('27. cada caso tiene su clase, y si no es seguro nombra todas las posibili
   equal(kind([clear('macho')]), ['problema', 'Macho']);
   equal(kind([maybe('macho'), maybe('hembra')]), ['varios', 'Puede ser macho o hembra']);
   equal(kind([clear('sexo-no-se-ve')]), ['normal', 'Todavía no se ve']);
-  equal(kind([maybe('sana')]), ['sana', 'Se ve sana']);
-  equal(kind([maybe('sana')], { quality: 'regular' }), ['sana', 'Nada raro a la vista']);
+  equal(kind([clear('sana')]), ['sana', 'Se ve sana']);
+  equal(kind([maybe('sana')]), ['sana', 'Nada raro a la vista'], 'una hoja suelta en una foto buena');
+  equal(kind([clear('sana')], { quality: 'regular' }), ['sana', 'Nada raro a la vista']);
   equal(kind([maybe('aranuela'), maybe('sana')]), ['varios', 'Puede ser arañuela roja o nada malo']);
   equal(kind([maybe('sana'), maybe('botrytis')]), ['varios', 'Puede ser nada malo o moho en el cogollo']);
   equal(buildDiagnosis(base([maybe('sana'), clear('minador')]), s).options.map((o) => o.problem.id), ['minador'], 'si algo se ve claro, ya no es «nada malo»');
@@ -331,14 +332,16 @@ check('32. contado en un mensaje para seguir en el chat', () => {
   const text = diagnosisForChat(saved([{ id: 'falta-magnesio', certainty: 'alta', why: 'Se ve entre las venas.' }, { id: 'falta-hierro', certainty: 'baja', why: 'También las deja verdes.' }]));
   ok(text.includes('**Haze**') && /- \*\*Falta de magnesio\*\*.*: Se ve entre las venas\./.test(text) && /- \*\*Falta de hierro\*\*/.test(text) && text.includes('Para salir de la duda') && !/se ve claro|muy probable/i.test(text), text);
   ok(diagnosisForChat(saved([{ id: 'macho', certainty: 'alta', why: '', proof: 'Racimos de bolitas.' }])).includes('se ve claro: Racimos de bolitas.'), 'lo seguro');
-  ok(diagnosisForChat(saved([{ id: 'sana', certainty: 'alta', why: '' }])).includes('**sana**'), 'sana');
+  ok(diagnosisForChat(saved([{ id: 'sana', certainty: 'alta', why: '', proof: 'Verde pareja.' }])).includes('**sana**'), 'sana');
+  const leaf = diagnosisForChat(saved([{ id: 'sana', certainty: 'baja', why: '', doubt: 'No se ve el resto de la planta.' }]));
+  ok(!leaf.includes('**sana**') && leaf.includes('no lo puedo asegurar. No se ve el resto de la planta.'), leaf);
   const dim = diagnosisForChat(saved([{ id: 'sana', certainty: 'baja', why: '' }], { quality: 'regular', photoTip: 'Sacala de día.' }));
   ok(!dim.includes('**sana**') && /nada raro/.test(dim) && dim.includes('Sacala de día.'), dim);
   ok(diagnosisForChat(saved([], { quality: 'mala' })).includes('no llegué a ver'), 'foto mala');
 });
 
 check('33. si no es una planta de cannabis, cada cosa tiene su respuesta', () => {
-  for (const kind of ['otra-planta', 'comida', 'animal', 'persona', 'armado', 'objeto', 'nada'] as const) {
+  for (const kind of ['otra-planta', 'cosechado', 'comida', 'animal', 'persona', 'armado', 'objeto', 'nada'] as const) {
     const { instead } = parseDiagnosis(answer({ posibles: [], tipo: kind, queEs: 'algo' }), 1);
     const { title, text } = notAPlant(instead);
     ok(instead?.kind === kind && title && text.length > 20 && text.length < 190, `${kind}: ${title} / ${text}`);
@@ -359,6 +362,22 @@ check('35. un macho claro va primero aunque pregunten por otra cosa; uno dudoso,
   equal(ids(false), [['falta-magnesio', 'baja'], ['macho', 'baja']]);
   const alone = parseDiagnosis(answer({ posibles: [{ id: 'sana' }], sexo: { bolitas: 'Una bolita', es: 'macho', seguro: false } }), 1);
   equal(alone.possible.map((p) => p.id), ['macho', 'hembra'], 'si lo demás está bien, la duda es macho o hembra');
+});
+
+check('36. verle los pelitos no prueba que esté sana', () => {
+  const [only] = parseDiagnosis(answer({ posibles: [{ id: 'hembra', seguro: true, prueba: 'Dos pelitos blancos en el nudo' }] }), 1).possible;
+  equal([only.id, only.proof ?? null], ['sana', null]);
+  equal(buildDiagnosis(base([only]), looseSignals({})).options[0].certainty, 'baja');
+});
+
+check('37. las palabras de manual que se le escapan se cambian por las de todos los días', () => {
+  const said = (resumen: string) => parseDiagnosis(answer({ resumen }), 1).summary;
+  equal(said('Es una hembra; tiene cálices hinchados en los nudos.'), 'Es una hembra; tiene capullitos hinchados en los nudos.');
+  equal(said('Puntitos claros sobre los folíolos y en el envés foliar.'), 'Puntitos claros sobre los dedos de la hoja y en la parte de abajo de la hoja.');
+  equal(said('Los folíolos de la hoja se secan; mirá debajo del envés.'), 'Los dedos de la hoja se secan; mirá debajo de la parte de abajo.');
+  equal(said('Clorosis en las hojas basales y puntos necróticos.'), 'Palidez en las hojas de abajo y puntos secos.');
+  equal(said('Pistilos blancos, tricomas lechosos y hojas turgentes.'), 'Pelitos blancos, puntitos de resina lechosos y hojas firmes.');
+  equal(said('hojas verdes, abiertas y sin manchas.'), 'Hojas verdes, abiertas y sin manchas.', 'solo la mayúscula');
 });
 
 console.log(`\nResultado: ${passed} bien, ${failed} mal`);

@@ -107,7 +107,7 @@ const VIEW: Record<PhotoView, string> = {
 
 /** Lo que preguntan los dos pedidos (este y el de macho o hembra) antes de mirar la planta. */
 export const WHAT_IS_IT = `"queEs": "qué se ve, en pocas palabras y con su artículo: «una hoja de cannabis», «un gato negro», «unas llaves»; si es una persona, solo «una persona»",
-  "tipo": "planta" (cannabis: entera, un brote recién nacido, una hoja suelta, un cogollo cortado, la raíz, seca, o un bicho arriba), "maceta" (tierra o maceta, sin planta a la vista), "otra-planta" (solo si es seguro que no es cannabis; ante la duda, "planta"), "comida", "animal", "persona", "armado" (un porro, flores picadas, una pipa), "objeto" o "nada" (todo negro, vacío o un borrón),
+  "tipo": "planta" (cannabis: entera, un brote recién nacido, una hoja suelta, la raíz, seca, o un bicho arriba), "cosechado" (un cogollo ya cortado, seco o en un frasco; si se le ve moho o semillas, "planta"), "maceta" (tierra o maceta, sin planta a la vista), "otra-planta" (solo si es seguro que no es cannabis; ante la duda, "planta"), "comida", "animal", "persona", "armado" (un porro, flores picadas, una pipa), "objeto" o "nada" (todo negro, vacío o un borrón),
   "calidad": "buena", "regular" o "mala" (mala: tan borrosa, oscura o lejos que no se puede decir nada),
   "consejoFoto": "cómo sacar una foto que se entienda mejor, hasta 90 letras, o null si fue buena"`;
 
@@ -135,14 +135,14 @@ LO MÁS IMPORTANTE: NO ADIVINES. Una hoja amarilla, manchada o caída casi siemp
 - Tampoco inventes un problema: si no se ve nada raro, contestá "sana", sola. Si hay algo que puede no ser nada (una tela que capaz es de una araña común, una hojita vieja), poné "sana" como un motivo más.
 
 CÓMO MIRAR, en este orden:
-1. Qué es lo de la foto. Si no es cannabis, completá "queEs", "tipo" y "calidad", y dejá lo demás vacío.
+1. Qué es lo de la foto. Si no es cannabis, o es un cogollo ya cortado, completá "queEs", "tipo" y "calidad", y dejá lo demás vacío.
 2. "mirada": anotá lo que se ve antes de pensar en un problema. Si algo no se llega a ver, poné "no se ve": no lo completes con lo que suele pasar.
 3. "sexo": mirá los nudos y las puntas. ${SEX_GUIDE}
 4. Buscá todo lo que explica lo que anotaste, comparando con ${withSheets ? 'los cuadros de las láminas y con ' : ''}las dos tablas, y descartá lo que no cierra. Las hojas que cambiaron separan mucho: nitrógeno, fósforo, potasio y magnesio se notan primero en las viejas; hierro, azufre, calcio, manganeso, boro, zinc y cobre, en las nuevas. Las venas también: verdes no es nitrógeno; si no se llegan a ver, no lo sabés. Los raros, solo si lo común no lo explica.
 5. Cruzalo con los registros. Un dato que contradice pesa: si regó hace muchos días y la tierra está seca, no es exceso de riego; si el pH está en su lugar, un bloqueo es menos probable. Pero a un bicho o un hongo que se ve no lo desmiente ningún registro. Si ya le dijiste algo y te contestó que no era eso, buscá otra explicación.
 
 ES NORMAL, no lo cuentes como problema: hojas viejas amarillas al final de la flora, violeta de la genética, pelos marrones en el cogollo, el brillo de la resina.
-Un cogollo ya cortado, seco o en un frasco no es "cosecha": fijate si tiene moho o semillas, y si no, es "sana".
+Un cogollo ya cortado, seco o en un frasco no es "cosecha" ni "sana": si se le ve moho o semillas, decilo; si no, "tipo" es "cosechado".
 OJO CON LA LUZ: violeta o amarilla, los colores engañan. Decilo en "consejoFoto" y no saques conclusiones del color.
 
 LO QUE DICEN SUS REGISTROS:
@@ -208,9 +208,36 @@ function knownId(value: unknown): string | null {
   return plantProblem(id) ? id : byName.get(id) || null;
 }
 
-/** Texto en una línea y recortado en una palabra entera. «Ninguno», «nada» o «no se ve» es no haber dicho nada. */
+/**
+ * Las palabras de manual que a la IA se le escapan aunque se le pida que no (3 veces en 9 respuestas, el 2026-12-25), con otra
+ * de todos los días. Van del mismo género, para que la oración siga cerrando.
+ */
+const EVERYDAY: Array<[word: RegExp, same: string]> = [
+  [/\bdel env[ée]s\b/gi, 'de la parte de abajo'],
+  [/\bal env[ée]s\b/gi, 'a la parte de abajo'],
+  [/\bel env[ée]s\b/gi, 'la parte de abajo'],
+  [/\benv[ée]s\b/gi, 'parte de abajo'],
+  [/\bfol[íi]olo(s?)\b(?! de)/gi, 'dedo$1 de la hoja'],
+  [/\bfol[íi]olo(s?)\b/gi, 'dedo$1'],
+  [/\bfoliares\b/gi, 'de las hojas'],
+  [/\bfoliar\b/gi, 'de la hoja'],
+  [/\bbasal(es)?\b/gi, 'de abajo'],
+  [/\bapical(es)?\b/gi, 'de la punta'],
+  [/\bclorosis\b/gi, 'palidez'],
+  [/\bclor[óo]tic([oa]s?)\b/gi, 'pálid$1'],
+  [/\bnecrosis\b/gi, 'sequedad'],
+  [/\bnecr[óo]tic([oa]s?)\b/gi, 'sec$1'],
+  [/\bpistilo(s?)\b/gi, 'pelito$1'],
+  [/\bc[áa]liz\b/gi, 'capullito'],
+  [/\bc[áa]lices\b/gi, 'capullitos'],
+  [/\btricoma(s?)\b/gi, 'puntito$1 de resina'],
+  [/\bturgente(s?)\b/gi, 'firme$1'],
+];
+const everyday = (text: string) => EVERYDAY.reduce((t, [word, same]) => t.replace(word, same), text).replace(/^./, (first) => first.toUpperCase());
+
+/** Texto en una línea, con mayúscula, sin palabras de manual y recortado en una palabra entera. «Ninguno», «nada» o «no se ve» es no haber dicho nada. */
 export function clean(value: unknown, max: number): string {
-  const text = value === null || value === undefined ? '' : String(value).replace(/\s+/g, ' ').trim();
+  const text = value === null || value === undefined ? '' : everyday(String(value).replace(/\s+/g, ' ').trim());
   if (/^(null|ningun[oa]?|ningún|nada|no|no hay|no se ven?|n\/a)\.?$/i.test(text)) return '';
   if (text.length <= max) return text;
   const cut = text.slice(0, max - 1);
@@ -232,7 +259,7 @@ function readBox(value: unknown): SeenMark['box'] {
   return { x: round(left), y: round(top), w: round(w), h: round(h) };
 }
 
-const NOT_A_PLANT: NotAPlant[] = ['otra-planta', 'comida', 'animal', 'persona', 'armado', 'objeto', 'nada'];
+const NOT_A_PLANT: NotAPlant[] = ['otra-planta', 'cosechado', 'comida', 'animal', 'persona', 'armado', 'objeto', 'nada'];
 const NEAR = 'Veo la maceta, pero no la planta. Mostrame las hojas, de cerca y con buena luz.';
 const WHITE_LIGHT = 'Sacala de día o con luz blanca: con la de la lámpara los colores engañan.';
 
@@ -282,7 +309,7 @@ export function readSex(value: any, quality: PhotoQuality = 'buena'): SeenSex | 
   if (!id) return null;
   const flowers = (v: unknown) => (/^(no|sin|ning)/i.test(String(v ?? '').trim()) ? '' : clean(v, 100));
   const [balls, hairs] = [flowers(value.bolitas), flowers(value.pelitos)];
-  const why = id === 'macho' ? balls : id === 'hembra' ? hairs : [balls, hairs].filter(Boolean).join(' y ');
+  const why = id === 'macho' ? balls : id === 'hembra' ? hairs : [balls, hairs].filter(Boolean).join('. ');
   const fits = id === 'macho' ? balls && !hairs : id === 'hembra' ? hairs && !balls : balls && hairs;
   return { id, why: clean(why, 135), ...(value.seguro === true && fits && quality === 'buena' ? { proof: clean(why, 135) } : {}) };
 }
@@ -295,9 +322,10 @@ export function parseDiagnosis(text: string, photos: number): DiagnosisAnswer {
   let possible: PossibleProblem[] = []; // «sana» puede ir entre otras: la app la muestra como «nada malo»
   for (const p of list(a.posibles)) {
     let id = knownId(p?.id);
-    if (id === 'hembra' || id === 'sexo-no-se-ve') id = 'sana'; // no es algo que le pase
+    const flowers = id === 'hembra' || id === 'sexo-no-se-ve'; // no es algo que le pase, y verle los pelitos no prueba que esté sana
+    if (flowers) id = 'sana';
     if (!id || possible.some((x) => x.id === id)) continue;
-    const proof = clean(p?.prueba, 120);
+    const proof = flowers ? '' : clean(p?.prueba, 120);
     const doubt = clean(p?.noCierra, 95);
     possible.push({ id, certainty: p?.seguro === true ? 'alta' : 'baja', why: clean(p?.porque, 135), ...(proof ? { proof } : {}), ...(doubt ? { doubt } : {}) });
   }

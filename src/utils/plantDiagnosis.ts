@@ -14,8 +14,8 @@ export type Certainty = 'alta' | 'media' | 'baja';
 export type PhotoQuality = 'buena' | 'regular' | 'mala';
 /** Qué parte de la planta es la foto. */
 export type PhotoView = 'hoja' | 'planta' | 'enves' | 'nudo' | 'nudo2' | 'otra';
-/** Qué hay en la foto cuando no es una planta de cannabis. */
-export type NotAPlant = 'otra-planta' | 'comida' | 'animal' | 'persona' | 'armado' | 'objeto' | 'nada';
+/** Qué hay en la foto cuando no es una planta de cannabis (cosechado: un cogollo que ya se cortó). */
+export type NotAPlant = 'otra-planta' | 'cosechado' | 'comida' | 'animal' | 'persona' | 'armado' | 'objeto' | 'nada';
 
 /** Algo que se ve en una foto, con el recuadro donde está (0 a 1, desde arriba a la izquierda). */
 export interface SeenMark {
@@ -86,12 +86,10 @@ export const CERTAINTY_LABEL: Record<Certainty, string> = { alta: 'Se ve claro',
  * Si se puede afirmar. Que la IA esté segura no alcanza: en el examen del 2026-12-24 decía «muy probable» ante una hoja amarilla
  * y acertaba una de cada seis. Para afirmar hace falta una buena foto, que la base diga qué hay que ver (las carencias no lo
  * tienen: se parecen demasiado entre ellas) y que la IA cuente dónde lo ve, sin nada que no cierre. Lo demás «puede ser», y va
- * antes si algún dato del cultivo lo apoya y ninguno lo contradice.
+ * antes si algún dato del cultivo lo apoya y ninguno lo contradice. «Sana» también: la IA la dice casi siempre con un «pero».
  */
 export function certaintyOf(problem: PlantProblem, said: PossibleProblem, supports: number, against: number, quality: PhotoQuality = 'buena'): Certainty {
-  const good = quality === 'buena';
-  if (problem.id === 'sana') return good ? 'alta' : 'baja';
-  if (good && problem.proof && said.proof && said.certainty === 'alta' && !said.doubt) return 'alta';
+  if (quality === 'buena' && problem.proof && said.proof && said.certainty === 'alta' && !said.doubt) return 'alta';
   return supports > 0 && against === 0 ? 'media' : 'baja';
 }
 
@@ -173,6 +171,8 @@ const either = (names: string[]) =>
 
 /** No se ve nada raro, pero la foto o la luz no alcanzan para decir que está sana. */
 export const looksFine = (d: Diagnosis) => d.kind === 'sana' && d.options[0].certainty !== 'alta';
+/** Por qué no alcanza: cómo sacarla mejor o, si salió bien, lo que no se llega a ver. */
+export const whyNotSure = (d: Diagnosis) => d.answer.photoTip || d.options[0].doubt || 'Sacale otra a la planta entera, de día o con luz blanca.';
 
 /** El diagnóstico en una línea: «Oídio» si se ve claro; si no, «Puede ser falta de magnesio o falta de potasio». */
 export function inBrief(d: Diagnosis): string {
@@ -189,7 +189,7 @@ export function explained(d: Diagnosis, style: 'chat' | 'diario', focus = d.opti
   const chat = style === 'chat';
   const reasons = (list: DiagnosisOption[]) =>
     list.map((o) => `- ${chat ? `**${o.problem.name}**` : o.problem.name}${o.certainty === 'media' ? ' (cierra con tus datos)' : ''}: ${o.why}`).join('\n');
-  if (looksFine(d)) return [answer.summary, `No le veo nada raro, pero con esta foto no lo puedo asegurar. ${answer.photoTip || ''}`.trim()];
+  if (looksFine(d)) return [answer.summary, `No le veo nada raro, pero con esta foto no lo puedo asegurar. ${whyNotSure(d)}`];
   if (!focus || kind === 'sana') return [answer.summary];
   if (kind === 'varios') return [answer.summary, `Con la foto sola no se puede asegurar. Puede ser:\n${reasons(options)}`, `Para salir de la duda:\n${focus.problem.confirm.map((c) => `- ${c}`).join('\n')}`];
   const others = options.slice(1);

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Camera, Clock } from 'lucide-react';
-import { CERTAINTY_LABEL, looksFine, URGENCY_LABEL, type Diagnosis, type ShownPhoto } from '../../../utils/plantDiagnosis';
+import { CERTAINTY_LABEL, looksFine, URGENCY_LABEL, whyNotSure, type Diagnosis, type ShownPhoto } from '../../../utils/plantDiagnosis';
 import { delay, fit, TornEdge } from '../deck/pieces';
 import { LeafDrawing } from './LeafDrawing';
 import { notAPlant } from './notAPlant';
@@ -43,7 +43,7 @@ export const DiagnosisCover: React.FC<DiagnosisCoverProps> = ({ diagnosis: d, ph
       : unsure
         ? `Con la foto sola no lo puedo asegurar${problem.ifUnsure ? ', así que todavía no la cortes' : ''}. Más abajo te digo cómo salir de la duda.`
         : fine
-          ? `Pero con esta foto no lo puedo asegurar. ${d.answer.photoTip || 'Sacale otra de día o con luz blanca, cerca y enfocada.'}`
+          ? `Pero con esta foto no lo puedo asegurar. ${whyNotSure(d)}`
           : d.kind === 'sana'
             ? d.answer.summary
             : problem.summary;
