@@ -33,7 +33,8 @@ import { GROW_METHODS, growMethodFromText } from '../../utils/growMethod';
 import { cultivationService } from '../../services/cultivationService';
 import { ambientsForCrop, cropTypeForAmbient, isExteriorAmbient } from '../../utils/indoors';
 import { PhotoperiodPresetPicker } from './PhotoperiodPresetPicker';
-import { clampLightHours, darkHoursFor } from '../../utils/photoperiods';
+import { withLightHours } from '../../utils/lightCycle';
+import { clampLightHours, darkHoursFor, isFlowerCycle } from '../../utils/photoperiods';
 import { photoService } from '../../services/photoService';
 import { PhotoPrepError, preparePhoto } from '../../services/imagePrep';
 import { auth } from '../../firebase/config';
@@ -120,7 +121,13 @@ export const CultivationFormModal: React.FC<CultivationFormModalProps> = ({
   const [potType, setPotType] = useState<PotType>('Geotextil');
   const [lightingType, setLightingType] = useState('LED Quantum Board');
   const [lightingWatts, setLightingWatts] = useState<number | ''>(240);
-  const [lightHours, setLightHours] = useState<number | ''>(18);
+  const [lightHours, setLight] = useState<number | ''>(18);
+  /** Horas de oscuridad; null = las que completan 24 h (un 13/13 dura más). */
+  const [darkHours, setDark] = useState<number | null>(null);
+  const setLightHours = (light: number | '', dark: number | null = null) => {
+    setLight(light);
+    setDark(dark);
+  };
   const [locationCoordinates, setLocationCoordinates] = useState<{ lat: number; lon: number } | undefined>(undefined);
   const [notes, setNotes] = useState('');
   const [coverPhotoUrl, setCoverPhotoUrl] = useState('');
@@ -235,7 +242,8 @@ export const CultivationFormModal: React.FC<CultivationFormModalProps> = ({
         cultivationToEdit.lighting?.photoperiodHoursLight !== undefined &&
         cultivationToEdit.lighting?.photoperiodHoursLight !== null
           ? cultivationToEdit.lighting.photoperiodHoursLight
-          : ''
+          : '',
+        cultivationToEdit.lighting?.photoperiodHoursDark ?? null
       );
       setNotes(cultivationToEdit.notes || '');
       setCoverPhotoUrl(cultivationToEdit.coverPhotoUrl || '');
@@ -571,22 +579,19 @@ export const CultivationFormModal: React.FC<CultivationFormModalProps> = ({
         }
       }
 
-      const lightingPayload: {
-        type: string;
-        usedWatts?: number;
-        photoperiodHoursLight?: number;
-        photoperiodHoursDark?: number;
-      } = {
-        type: finalLightingType,
-      };
+      // lo que no se edita acá (hora de encendido, marca, distancia) queda como estaba
+      const { usedWatts: _watts, ...savedLight } = cultivationToEdit?.lighting ?? { type: '' };
+      let lightingPayload: NonNullable<Cultivation['lighting']> = { ...savedLight, type: finalLightingType };
 
-      if (lightHours !== '' && Number(lightHours) > 0) {
+      if (lightHours !== '' && Number(lightHours) >= 0) {
+        // 0 también vale (secado, curado): si no, al editar el cultivo la luz volvía a 18/6
         const hoursNum = clampLightHours(Number(lightHours));
-        lightingPayload.photoperiodHoursLight = hoursNum;
-        lightingPayload.photoperiodHoursDark = Math.max(0, 24 - hoursNum);
+        lightingPayload = withLightHours(lightingPayload, hoursNum, hoursNum === Number(lightHours) ? darkHours : null);
       } else if (!isOutdoorOrGreenhouse) {
-        lightingPayload.photoperiodHoursLight = 18;
-        lightingPayload.photoperiodHoursDark = 6;
+        lightingPayload = withLightHours(lightingPayload, 18);
+      } else {
+        delete lightingPayload.photoperiodHoursLight;
+        delete lightingPayload.photoperiodHoursDark;
       }
 
       if (finalUsedWatts !== undefined && finalUsedWatts > 0) {
@@ -766,14 +771,16 @@ export const CultivationFormModal: React.FC<CultivationFormModalProps> = ({
                   onChange={(e) => {
                     const newStage = e.target.value;
                     setCurrentStage(newStage);
+                    // un ciclo de floración que ya está (13/11, 13/13…) sirve igual: no se pasa a 12/12
+                    const flowerLight = lightHours !== '' && isFlowerCycle(lightHours, darkHours);
                     if (newStage.toLowerCase().includes('flor')) {
-                      setLightHours(12);
+                      if (!flowerLight) setLightHours(12);
                     } else if (
                       newStage.toLowerCase().includes('veg') ||
                       newStage.toLowerCase().includes('plánt') ||
                       newStage.toLowerCase().includes('germin')
                     ) {
-                      if (lightHours === 12) setLightHours(18);
+                      if (flowerLight) setLightHours(18);
                     }
                   }}
                   className="w-full px-3.5 py-2 rounded-2xl bg-surface border border-line text-ink text-sm focus:outline-hidden focus:border-ok-line focus:bg-white cursor-pointer"
@@ -1280,9 +1287,9 @@ export const CultivationFormModal: React.FC<CultivationFormModalProps> = ({
                       ? 'Horas de luz diarias (opcional)'
                       : 'Horas de luz diarias'}
                   </label>
-                  {lightHours !== '' && Number(lightHours) > 0 && (
+                  {lightHours !== '' && Number(lightHours) >= 0 && (
                     <span className="text-xs font-bold text-warn-ink">
-                      {lightHours}h luz / {darkHoursFor(Number(lightHours))}h osc.
+                      {lightHours}h luz / {darkHoursFor(Number(lightHours), darkHours)}h osc.
                     </span>
                   )}
                 </div>
@@ -1291,7 +1298,8 @@ export const CultivationFormModal: React.FC<CultivationFormModalProps> = ({
                   <PhotoperiodPresetPicker
                     idPrefix="crop-photoperiod"
                     light={lightHours}
-                    onSelect={(light) => setLightHours(light)}
+                    dark={darkHours}
+                    onSelect={(light, dark) => setLightHours(light, dark)}
                     onSelectNone={type === 'Outdoor' || type === 'Invernadero' ? () => setLightHours('') : undefined}
                   />
                 </div>

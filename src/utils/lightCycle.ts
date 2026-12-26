@@ -9,7 +9,9 @@
  * - Superciclos (13/13, 14/14…): la vuelta dura más de 24 h y cada encendido se corre respecto del
  *   anterior, así que hace falta la fecha de un encendido (lightsOnDate) además de la hora.
  */
+import type { Cultivation } from '../types';
 import { darkHoursFor } from './photoperiods';
+import { dayTimeText } from './timeText';
 
 export const MIN_MS = 60_000;
 export const HOUR_MS = 60 * MIN_MS;
@@ -49,11 +51,24 @@ export function cycleMs(c: LightCycle): { onMs: number; offMs: number; totalMs: 
 
 export const isDailyCycle = (c: LightCycle): boolean => cycleMs(c).totalMs === DAY_MS;
 
+/** 0 horas de luz (cosecha, secado, curado): siempre apagada, sin hora de encendido ni próximo cambio. */
+export const isAlwaysOff = (c: LightCycle): boolean => cycleMs(c).onMs === 0;
+
+/** ¿Cambia alguna vez? Siempre apagada (0 horas de luz) o siempre prendida (sin oscuridad) no tiene nada que programar. */
+export const hasChanges = (c: LightCycle): boolean => {
+  const { onMs, offMs } = cycleMs(c);
+  return onMs > 0 && offMs > 0;
+};
+
 /** El ciclo guardado en el cultivo (por defecto 18/6, como el resto de la app). */
 export function cycleFromLighting(lighting?: { photoperiodHoursLight?: number; photoperiodHoursDark?: number } | null): LightCycle {
   const lightHours = lighting?.photoperiodHoursLight ?? 18;
   return { lightHours, darkHours: darkHoursFor(lightHours, lighting?.photoperiodHoursDark) };
 }
+
+export const sameCycle = (a: LightCycle, b: LightCycle): boolean => a.lightHours === b.lightHours && a.darkHours === b.darkHours;
+/** "13/13". */
+export const cycleText = (c: LightCycle): string => `${c.lightHours}/${c.darkHours}`;
 
 /** "18:30" → { h: 18, m: 30 }; cualquier otra cosa → null. */
 export function parseClock(value?: string | null): { h: number; m: number } | null {
@@ -94,6 +109,52 @@ export function lightAnchor(
   base.setHours(clock.h, clock.m, 0, 0);
   base.setDate(base.getDate() - 7);
   return base.getTime();
+}
+
+type Lighting = NonNullable<Cultivation['lighting']>;
+
+/** El último encendido con el horario que tiene la luz (en un superciclo puede estar por venir); null si no se sabe la hora. */
+export function lastLightOn(lighting: Partial<Lighting> | null | undefined, nowMs: number): number | null {
+  const cycle = cycleFromLighting(lighting);
+  const date = isDailyCycle(cycle) ? '' : lighting?.lightsOnDate || '';
+  const anchor = lightAnchor({ lightsOnTime: lighting?.lightsOnTime, lightsOnDate: date }, nowMs);
+  if (anchor == null || anchor > nowMs) return anchor;
+  if (date) {
+    const { totalMs } = cycleMs(cycle);
+    return anchor + Math.floor((nowMs - anchor) / totalMs) * totalMs;
+  }
+  // prende todos los días a esa hora: hoy, o ayer si hoy todavía no llegó
+  const last = new Date(anchor);
+  last.setDate(last.getDate() + 7);
+  if (last.getTime() > nowMs) last.setDate(last.getDate() - 1);
+  return last.getTime();
+}
+
+/**
+ * La luz con otras horas, sin perder lo demás (tipo, watts, hora de encendido). Un superciclo (13/13, 14/14) necesita el
+ * día de un encendido: sin eso no hay horario y la luz queda como esté. Si no lo tiene, cuenta desde el último
+ * encendido, así sigue desde donde está. Los ciclos de 24 h no lo llevan.
+ */
+export function withLightHours<T extends Partial<Lighting>>(lighting: T, light: number, dark?: number | null, nowMs = Date.now()): T & Pick<Lighting, 'photoperiodHoursLight' | 'photoperiodHoursDark' | 'lightsOnTime' | 'lightsOnDate'> {
+  const next = { ...lighting, photoperiodHoursLight: light, photoperiodHoursDark: darkHoursFor(light, dark) };
+  const cycle = cycleFromLighting(next);
+  if (isDailyCycle(cycle)) return lighting.lightsOnDate ? { ...next, lightsOnDate: '' } : next;
+  if (lighting.lightsOnDate && sameCycle(cycle, cycleFromLighting(lighting))) return next;
+  const on = lastLightOn(lighting, nowMs);
+  return on == null ? next : { ...next, lightsOnTime: clockText(on), lightsOnDate: dayText(on) };
+}
+
+/**
+ * Qué avisar al elegir un superciclo: desde qué encendido cuenta o, si todavía no se sabe la hora, dónde se carga.
+ * Vacío en los ciclos de 24 h y si la luz ya estaba en ese ciclo.
+ */
+export function supercycleNote(lighting: Partial<Lighting> | null | undefined, light: number, dark: number | null | undefined, nowMs: number): string {
+  const next = withLightHours(lighting ?? {}, light, dark, nowMs);
+  const cycle = cycleFromLighting(next);
+  if (isDailyCycle(cycle) || (lighting?.lightsOnDate && sameCycle(cycle, cycleFromLighting(lighting)))) return '';
+  const start = next.lightsOnDate ? lightAnchor(next, nowMs) : null;
+  if (start == null) return 'Después, en la tarjeta de la luz, elegí el día y la hora de un encendido: con eso Cultiveta calcula los demás.';
+  return `El ${cycleText(cycle)} cuenta desde el ${start > nowMs ? 'próximo' : 'último'} encendido (${dayTimeText(start, nowMs)}). Si querés otro, cambialo en la tarjeta de la luz.`;
 }
 
 export function lightState(c: LightCycle, anchor: number, now: number): LightCycleState {
@@ -179,6 +240,12 @@ export const weekdayShort = (ms: number): string => WEEKDAYS_SHORT[new Date(ms).
 export const clockText = (ms: number): string => {
   const d = new Date(ms);
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
+/** "2026-12-25": el día con la hora del dispositivo. */
+export const dayText = (ms: number): string => {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
 /** "hoy 18:00", "mañana 02:00" o "dom 1 20:00". */

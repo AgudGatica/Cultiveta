@@ -3,6 +3,9 @@ import { ArrowRightLeft, Check, Home, Sun, TreePine, X } from 'lucide-react';
 import type { Cultivation, Indoor } from '../../types';
 import { indoorService } from '../../services/indoorService';
 import { INDOOR_KINDS, isExteriorAmbient } from '../../utils/indoors';
+import { isCropDone } from '../../utils/cropCardInfo';
+import { cycleFromLighting, cycleText } from '../../utils/lightCycle';
+import { isFlowerCycle } from '../../utils/photoperiods';
 
 interface TransferCropModalProps {
   crop: Cultivation;
@@ -22,11 +25,15 @@ const FLOWER_HOURS = 13;
 
 const lightOf = (ambient: Indoor | null | undefined, crop?: Cultivation): string => {
   if (ambient && isExteriorAmbient(ambient)) return 'Luz natural';
-  const hours = ambient?.lighting?.photoperiodHoursLight ?? crop?.lighting?.photoperiodHoursLight;
-  return typeof hours === 'number' ? `${hours}/${24 - hours}` : 'Sin horario cargado';
+  const lighting = [ambient?.lighting, crop?.lighting].find((l) => typeof l?.photoperiodHoursLight === 'number');
+  return lighting ? cycleText(cycleFromLighting(lighting)) : 'Sin horario cargado';
 };
 
-const isFlowerLight = (ambient: Indoor) => !isExteriorAmbient(ambient) && (ambient.lighting?.photoperiodHoursLight ?? 24) <= FLOWER_HOURS;
+/** Luz de floración: hasta 13 horas, o un ciclo de floración más largo (14/14). Con 0 (a oscuras, para secar) no. */
+const isFlowerLight = (ambient: Indoor) => {
+  const hours = ambient.lighting?.photoperiodHoursLight ?? 24;
+  return !isExteriorAmbient(ambient) && hours > 0 && (hours <= FLOWER_HOURS || isFlowerCycle(hours, ambient.lighting?.photoperiodHoursDark));
+};
 const isVegetativeStage = (stage?: string) => !/flor|preflor|madur|cosecha|secado|curado/i.test(stage || '');
 
 /**
@@ -121,6 +128,11 @@ export const TransferCropModal: React.FC<TransferCropModalProps> = ({ crop, ambi
                   <Sun className="w-3.5 h-3.5 text-warn-ink shrink-0" aria-hidden="true" />
                   Luz: {lightOf(current, crop)} → {lightOf(selected)}
                 </p>
+                {!isExteriorAmbient(selected) && selected.lighting?.photoperiodHoursLight === 0 && !isCropDone(crop) && (
+                  <p id="transfer-dark" className="font-semibold text-warn-ink">
+                    Ahí la luz está siempre apagada (0 horas). Si la planta sigue creciendo, cambiá la luz de ese ambiente.
+                  </p>
+                )}
                 {others.length > 0 && <p id="transfer-others">Se mueven juntas con {others.join(', ')}, porque se cargaron en el mismo cultivo.</p>}
                 <p className="text-ink-muted">Riegos, fotos y notas siguen con la planta.</p>
               </div>

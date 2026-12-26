@@ -3,7 +3,7 @@ import { Home, Sun, X } from 'lucide-react';
 import type { Indoor, IndoorKind } from '../../types';
 import { indoorService } from '../../services/indoorService';
 import { AMBIENT_KINDS, ambientEnvironment, indoorMetrics, type AmbientEnvironment } from '../../utils/indoors';
-import { darkHoursFor } from '../../utils/photoperiods';
+import { supercycleNote, withLightHours } from '../../utils/lightCycle';
 import { lightBindingFor, useDevicesOverview } from '../../services/devicesService';
 import { PhotoperiodPresetPicker } from '../cultivations/PhotoperiodPresetPicker';
 
@@ -59,6 +59,7 @@ export const AmbientFormModal: React.FC<AmbientFormModalProps> = ({ isOpen, onCl
   const indoor = environment === 'indoor';
   const draft = { widthCm: num(size.w), depthCm: num(size.d), heightCm: num(size.h), lighting: indoor ? { type: lightType, usedWatts: num(watts) } : undefined };
   const m = indoorMetrics(draft);
+  const startNote = lightHours === '' ? '' : supercycleNote(ambientToEdit?.lighting, Number(lightHours), darkHours, Date.now());
   const pickEnvironment = (e: AmbientEnvironment) => {
     setEnvironment(e);
     setKind(e === 'indoor' ? 'carpa' : 'patio');
@@ -72,11 +73,9 @@ export const AmbientFormModal: React.FC<AmbientFormModalProps> = ({ isOpen, onCl
     try {
       const lighting = indoor
         ? {
-            ...(ambientToEdit?.lighting || {}),
+            ...withLightHours(ambientToEdit?.lighting || {}, Number(lightHours), darkHours),
             type: lightType.trim() || 'LED',
             ...(num(watts) ? { usedWatts: num(watts) } : {}),
-            photoperiodHoursLight: Number(lightHours),
-            photoperiodHoursDark: darkHoursFor(Number(lightHours), darkHours),
           }
         : undefined;
       const data = { name: name.trim().slice(0, 60), environment, kind, widthCm: draft.widthCm, depthCm: draft.depthCm, heightCm: draft.heightCm, ...(lighting ? { lighting } : {}) };
@@ -189,9 +188,9 @@ export const AmbientFormModal: React.FC<AmbientFormModalProps> = ({ isOpen, onCl
                   setDarkHours(dark);
                 }}
               />
-              {lightHours !== '' && Number(lightHours) + darkHoursFor(Number(lightHours), darkHours) > 24 && !ambientToEdit?.lighting?.lightsOnDate && (
+              {startNote && (
                 <p id="ambient-supercycle-note" className="text-xs text-ink-muted">
-                  Después, en la tarjeta de la luz, elegí el día y la hora de un encendido: con eso Cultiveta calcula los demás.
+                  {startNote}
                 </p>
               )}
             </div>

@@ -70,7 +70,7 @@ const CommunityView = React.lazy(() => import('./components/community/CommunityV
 const GrowlogView = React.lazy(() => import('./components/community/GrowlogView').then((m) => ({ default: m.GrowlogView })));
 const GrowerView = React.lazy(() => import('./components/community/GrowerView').then((m) => ({ default: m.GrowerView })));
 const AdminReportsView = React.lazy(() => import('./components/community/AdminReportsView').then((m) => ({ default: m.AdminReportsView })));
-import { devicesService, hasEwelinkReturn, scheduleSnapshot, sameSchedule, useDevicesOverview } from './services/devicesService';
+import { devicesService, hasEwelinkReturn, scheduleToPush, useDevicesOverview } from './services/devicesService';
 import { pushNotifications } from './services/pushNotifications';
 import { EwelinkReturnScreen } from './components/devices/EwelinkReturnScreen';
 import { indoorService } from './services/indoorService';
@@ -272,8 +272,8 @@ export default function App() {
         // la luz de un indoor es la suya; un cultivo dentro de un indoor ya trae la luz del indoor
         const owner = b.targetKind === 'indoor' ? indoors.find((i) => i.id === b.cultivationId) : cultivations.find((c) => c.id === b.cultivationId);
         if (!owner) return;
-        const snap = scheduleSnapshot(owner);
-        if (sameSchedule(snap, b.schedule ?? null)) return;
+        const snap = scheduleToPush(owner, b, devicesOverview.bindings);
+        if (snap === undefined) return;
         const key = JSON.stringify(snap);
         if (pushedSchedules.current[b.id] === key) return;
         pushedSchedules.current[b.id] = key;
@@ -967,6 +967,7 @@ export default function App() {
               harvests={harvests}
               onOpenIndoor={(i) => openIndoor(i.id)}
               onOpenGenetic={(e) => navigate(pathForGenetic(e.crop.indoorId || '', e.crop.id, e.index))}
+              onOpenDevices={() => openDevices(null)}
               onCreateIndoorClick={() => {
                 setIndoorToEdit(null);
                 setIsIndoorFormOpen(true);

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Droplets, ExternalLink, Lightbulb, Plug, Thermometer } from 'lucide-react';
 import {
   DEVICE_USES,
@@ -10,7 +10,8 @@ import {
   type ShopSection,
 } from '../../data/deviceCatalog';
 import type { Cultivation } from '../../types';
-import { SmartLifePanel } from './SmartLifePanel';
+import { VENDOR_APP } from '../../utils/deviceProblems';
+import { SmartLifePanel, type DevicesSummary } from './SmartLifePanel';
 
 interface DevicesViewProps {
   /** Desde dónde se llegó (la luz, el ambiente o el riego de un cultivo): se resalta eso. */
@@ -25,23 +26,46 @@ const SECTION_FOR_USE: Record<DeviceUse, ShopSection> = { luz: 'enchufes', ambie
 const CARD = 'bg-white rounded-[28px] p-5 sm:p-6 border border-line shadow-2xs';
 const ITEM = 'bg-surface rounded-3xl p-4 border border-line';
 
+/** Lo que se dice arriba: cuántos equipos hay o por qué no se ve ninguno. */
+function summaryText({ state, count, down }: DevicesSummary): string {
+  if (state === 'loading') return 'Leyendo tus equipos…';
+  if (state === 'error') return 'No se pudo ver cómo están tus equipos.';
+  const apps = down.map((v) => VENDOR_APP[v]).join(' y ');
+  const many = down.length > 1;
+  if (count > 0) {
+    const s = count === 1 ? '' : 's';
+    return `Tenés ${count} equipo${s} conectado${s}. Asigná cada toma o sensor a un cultivo: la luz sigue su horario y el ambiente se mide solo.${down.length ? ` Los de ${apps} no se ven: ahora no ${many ? 'responden' : 'responde'}.` : ''}`;
+  }
+  if (down.length) return `${apps} ${many ? 'están conectados, pero ahora no responden' : 'está conectado, pero ahora no responde'}. Abajo dice por qué y qué hacer.`;
+  if (state === 'ready') return 'Ya conectaste una marca, pero todavía no aparece ningún equipo.';
+  return 'Todavía no conectaste ningún equipo. Mientras tanto, la luz, el ambiente y el riego se cargan a mano en cada cultivo.';
+}
+
 /**
  * Equipos (traído de Órbita): los equipos conectados, cómo conectar uno nuevo por marca y, si todavía
  * no hay ninguno, qué comprar. Smart Life ya se conecta de verdad; eWeLink y Shelly, más adelante.
  * Todo va dentro de tarjetas blancas: sobre el fondo de color de la página los textos no se leen.
  */
 export const DevicesView: React.FC<DevicesViewProps> = ({ focus = null, cultivations = [], showToast }) => {
-  const [deviceCount, setDeviceCount] = useState(0);
-  const onDevicesChange = useCallback((n: number) => setDeviceCount(n), []);
-  const hasDevices = deviceCount > 0;
+  const [summary, setSummary] = useState<DevicesSummary>({ state: 'loading', count: 0, down: [] });
+  // para qué sirven y qué comprar: solo si se sabe que no hay ninguno (no mientras se leen ni si la marca no responde)
+  const noDevices = summary.state !== 'loading' && summary.state !== 'error' && !summary.count && !summary.down.length;
   const [section, setSection] = useState<ShopSection | 'todo'>(focus ? SECTION_FOR_USE[focus] : 'todo');
+  const shown = useRef<DeviceUse | null>(null);
 
   useEffect(() => {
-    if (!focus) return;
-    setSection(SECTION_FOR_USE[focus]);
+    if (focus) setSection(SECTION_FOR_USE[focus]);
+  }, [focus]);
+  // se va a lo que se vino a ver cuando ya cargó lo de arriba; si una marca no responde, eso (que está arriba) es lo primero
+  const loading = summary.state === 'loading';
+  const isDown = summary.down.length > 0;
+  useEffect(() => {
+    if (!focus || loading || shown.current === focus) return;
+    shown.current = focus;
+    if (isDown) return;
     const el = document.getElementById(`device-use-${focus}`);
     if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }, [focus]);
+  }, [focus, loading, isDown]);
 
   const items = SHOP_ITEMS.filter((i) => section === 'todo' || i.section === section);
 
@@ -57,19 +81,17 @@ export const DevicesView: React.FC<DevicesViewProps> = ({ focus = null, cultivat
             <p className="text-xs text-ink-muted">Enchufes, sensores y riego conectados a tus cultivos.</p>
           </div>
         </div>
-        <p className="text-sm text-ink">
-          {hasDevices
-            ? `Tenés ${deviceCount} equipo${deviceCount === 1 ? '' : 's'} conectado${deviceCount === 1 ? '' : 's'}. Asigná cada toma o sensor a un cultivo: la luz sigue su horario y el ambiente se mide solo.`
-            : 'Todavía no conectaste ningún equipo. Mientras tanto, la luz, el ambiente y el riego se cargan a mano en cada cultivo.'}
+        <p id="devices-summary" className="text-sm text-ink">
+          {summaryText(summary)}
         </p>
       </section>
 
       {/* Arriba, conectar una marca o sumar otro equipo; abajo, Tus equipos (y desconectar cada marca) */}
-      <SmartLifePanel cultivations={cultivations} showToast={showToast} onDevicesChange={onDevicesChange} />
+      <SmartLifePanel cultivations={cultivations} showToast={showToast} onDevicesChange={setSummary} />
 
       {/* Con equipos conectados ya se sabe para qué sirven: queda plegado */}
       <section id="devices-uses" className={CARD}>
-        <details className="group" open={!hasDevices || !!focus}>
+        <details className="group" open={noDevices || !!focus}>
           <summary className="min-h-11 flex items-center justify-between gap-2 text-sm font-bold text-ink cursor-pointer list-none [&::-webkit-details-marker]:hidden">
             Qué hace cada equipo en tu cultivo
             <ChevronDown className="w-4 h-4 text-ink-muted transition-transform group-open:rotate-180" aria-hidden="true" />
@@ -94,7 +116,7 @@ export const DevicesView: React.FC<DevicesViewProps> = ({ focus = null, cultivat
         </details>
       </section>
 
-      {!hasDevices && (
+      {noDevices && (
         <section id="devices-shop" className={`${CARD} space-y-3`}>
           <div>
             <h2 className="text-sm font-bold text-ink">Qué comprar</h2>

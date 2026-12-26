@@ -7,7 +7,9 @@ import {
   clockText,
   cycleFromLighting,
   cycleMs,
+  dayText,
   formatCountdown,
+  isAlwaysOff,
   isDailyCycle,
   lightAnchor,
   lightProjection,
@@ -19,6 +21,8 @@ import {
 } from '../../utils/lightCycle';
 import { PhotoperiodPresetPicker } from './PhotoperiodPresetPicker';
 import { ManualPowerButton, manualText } from '../devices/ManualPowerButton';
+import { VENDOR_APP, pendingText, whileDown } from '../../utils/deviceProblems';
+import { agoText, dayTimeText } from '../../utils/timeText';
 
 export interface LightSchedule {
   lightsOnTime: string;
@@ -84,10 +88,6 @@ function LightRing({ on, progress, children }: { on: boolean; progress: number; 
 }
 
 const hoursText = (h: number): string => (Number.isInteger(h) ? String(h) : h.toFixed(1).replace('.', ','));
-const todayKey = (ms: number): string => {
-  const d = new Date(ms);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
 
 /**
  * Luz del cultivo (traída de Órbita): si está prendida o apagada, cuánto falta para el próximo cambio,
@@ -108,12 +108,14 @@ export const LightCycleCard: React.FC<LightCycleCardProps> = ({ cultivation, sha
   const daily = isDailyCycle(cycle);
   const savedTime = cultivation.lighting?.lightsOnTime ?? '';
   const savedDate = cultivation.lighting?.lightsOnDate ?? '';
-  const anchor = lightAnchor({ lightsOnTime: savedTime, lightsOnDate: daily ? '' : savedDate }, now);
+  // 0 horas de luz (secado, curado): siempre apagada, no hace falta la hora de encendido
+  const alwaysOff = isAlwaysOff(cycle);
+  const anchor = lightAnchor({ lightsOnTime: savedTime || (alwaysOff ? '00:00' : ''), lightsOnDate: daily ? '' : savedDate }, now);
   const needsDate = !daily && !savedDate;
 
   const [editing, setEditing] = useState(false);
   const [time, setTime] = useState(savedTime || '18:00');
-  const [date, setDate] = useState(savedDate || todayKey(now));
+  const [date, setDate] = useState(savedDate || dayText(now));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // el ciclo elegido en el formulario (con "cambiar el ciclo"); si no, el guardado
@@ -129,7 +131,7 @@ export const LightCycleCard: React.FC<LightCycleCardProps> = ({ cultivation, sha
   }, [cycle.lightHours, cycle.darkHours, editing]);
 
   // El gráfico cambia de día a la medianoche; el resto se recalcula con cada segundo.
-  const dayKey = todayKey(now);
+  const dayKey = dayText(now);
   const days = useMemo(
     () => (anchor == null ? [] : lightProjection(cycle, anchor, now, 7)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -240,17 +242,26 @@ export const LightCycleCard: React.FC<LightCycleCardProps> = ({ cultivation, sha
   const manualNote = device ? manualText(device, now, true) : null;
   const power = device ? <ManualPowerButton binding={device} female id="light-power" onToast={onToast} /> : null;
 
-  const deviceOn = device && device.online !== false && device.on != null ? device.on : null;
-  const app = device?.vendor === 'ewelink' ? 'eWeLink' : device?.vendor === 'shelly' ? 'Shelly' : 'Smart Life';
+  // hace rato que no se puede leer: lo que se sabe del enchufe es viejo, no se muestra como si fuera de ahora
+  const down = !!device?.stale;
+  const pending = device && down ? pendingText(device) : null;
+  const deviceOn = device && !down && device.online !== false && device.on != null ? device.on : null;
+  const app = VENDOR_APP[device?.vendor || 'tuya'];
+  // lo que el enchufe sigue haciendo solo si no se le pudo cargar el horario nuevo
+  const lastLoaded = device?.loaded?.daily
+    ? `prende a las ${device.loaded.daily.on} y apaga a las ${device.loaded.daily.off}, todos los días`
+    : device?.loaded?.mode === 'once' && device.loaded.until && device.loaded.until > now
+      ? `encendidos y apagados hasta ${whenText(device.loaded.until, now)}`
+      : null;
   const header = (state?: ReturnType<typeof lightState>) => (
     <div className="flex items-center justify-between gap-3">
       <span className="text-xs font-bold uppercase tracking-wider text-ink-muted flex items-center gap-1.5">
         {(deviceOn ?? state?.on) ? <Sun className="w-4 h-4 text-warn-line" aria-hidden="true" /> : <Moon className="w-4 h-4 text-brand" aria-hidden="true" />}
         Luz · {title}
       </span>
-      {device && device.online === false ? (
+      {device && (down || device.online === false) ? (
         <span id="light-state-pill" className="px-2.5 py-1 rounded-full text-[11px] font-black tracking-wider bg-coral/15 text-error">
-          SIN CONEXIÓN
+          {down ? 'SIN RESPUESTA' : 'SIN CONEXIÓN'}
         </span>
       ) : (deviceOn != null || (state && state.started)) ? (
         <span
@@ -271,11 +282,32 @@ export const LightCycleCard: React.FC<LightCycleCardProps> = ({ cultivation, sha
     </p>
   ) : null;
 
+  // la marca del enchufe no responde: qué sigue haciendo solo y qué horario falta que le llegue
+  const downNote = device && down && (
+    <div id="light-device-down" role="status" className="rounded-2xl bg-coral/10 border border-coral/30 p-3 space-y-1.5 text-xs">
+      <p className="font-bold text-error">
+        {app} no responde{device.readAt ? ` desde ${dayTimeText(device.readAt, now)} (${agoText(device.readAt, now)})` : ''}: Cultiveta no puede ver ni cambiar este enchufe.
+      </p>
+      <p id="light-left-doing" className="text-ink">{whileDown(device, now)}</p>
+      {pending && (
+        <p id="light-pending" className="font-bold text-ink">
+          {pending} Cuando {app} vuelva a responder, Cultiveta se lo carga.
+        </p>
+      )}
+      {onConnectPlug && (
+        <button type="button" id="light-down-help" onClick={onConnectPlug} className="cultiveta-btn-secondary text-xs">
+          Ver qué hacer
+        </button>
+      )}
+    </div>
+  );
+
   if (anchor == null || needsDate || editing) {
     return (
       <section id="crop-light-card" className="bg-white rounded-[28px] p-5 sm:p-6 border border-line shadow-2xs space-y-4">
         {header()}
         {shared}
+        {downNote}
         {form}
         {power && !editing && (
           <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
@@ -297,11 +329,13 @@ export const LightCycleCard: React.FC<LightCycleCardProps> = ({ cultivation, sha
     <section id="crop-light-card" className="bg-white rounded-[28px] p-5 sm:p-6 border border-line shadow-2xs space-y-4">
       {header(state)}
       {shared}
+      {downNote}
+      {pending && <p id="light-wanted" className="text-xs font-bold text-ink-muted">Así la dejaste en Cultiveta:</p>}
 
       <div className="flex items-center gap-4 sm:gap-6">
-        <LightRing on={ringOn} progress={phaseProgress(cycle, anchor, now)}>
+        <LightRing on={ringOn} progress={alwaysOff ? 1 : phaseProgress(cycle, anchor, now)}>
           <b className="text-lg font-black leading-none text-ink">{ringOn ? 'Prendida' : 'Apagada'}</b>
-          {state.alwaysOn ? (
+          {state.alwaysOn || alwaysOff ? (
             <small className="text-sm font-bold text-ink-muted mt-1">siempre</small>
           ) : (
             <small
@@ -330,78 +364,89 @@ export const LightCycleCard: React.FC<LightCycleCardProps> = ({ cultivation, sha
           </div>
           <div>
             <dt className="text-ink-subtle font-semibold">{daily ? 'Se prende' : 'Encendido de referencia'}</dt>
-            <dd className="font-bold text-ink">{daily ? `todos los días a las ${savedTime}` : `${weekdayShort(anchor)} ${new Date(anchor).getDate()}, ${clockText(anchor)}`}</dd>
+            <dd className="font-bold text-ink">
+              {alwaysOff ? 'no se prende' : daily ? `todos los días a las ${savedTime}` : `${weekdayShort(anchor)} ${new Date(anchor).getDate()}, ${clockText(anchor)}`}
+            </dd>
           </div>
         </dl>
       </div>
 
-      {/* Con un ciclo de 24 h todos los días son iguales: queda plegado. En un superciclo se ve abierto. */}
-      <details id="light-week" className="group" open={!daily}>
-        <summary className="min-h-11 flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-ink-muted cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-          Próximos 7 días
-          <ChevronDown className="w-4 h-4 transition-transform group-open:rotate-180" aria-hidden="true" />
-        </summary>
-        <div id="light-projection" className="space-y-1.5">
-          <div className="flex justify-end text-[11px] text-ink-subtle">h de luz</div>
-          {days.map((d) => {
-            const span = d.end - d.start;
-            const label = `${weekdayShort(d.start)} ${new Date(d.start).getDate()}`;
-            const desc = d.windows.length
-              ? d.windows.map(([a, b]) => `de ${clockText(a)} a ${b === d.end ? '24:00' : clockText(b)}`).join(' y ')
-              : 'sin luz';
-            return (
-              <div key={d.start} className="light-day grid grid-cols-[52px_1fr_40px] items-center gap-2 text-xs">
-                <span className="text-ink-muted">{label}</span>
-                <div
-                  role="img"
-                  aria-label={`${label}: luz ${desc}, ${hoursText(d.lightHours)} h`}
-                  className="relative h-3.5 rounded-full bg-brand-deep/45 overflow-hidden"
-                >
-                  {d.windows.map(([a, b]) => (
-                    <span
-                      key={a}
-                      className="absolute inset-y-0 bg-accent"
-                      style={{ left: `${((a - d.start) / span) * 100}%`, width: `${((b - a) / span) * 100}%` }}
-                    />
-                  ))}
-                  <span className="absolute inset-0 pointer-events-none" style={{ backgroundImage: GRID }} />
-                  {now >= d.start && now < d.end && (
-                    <span className="absolute -inset-y-0.5 w-0.5 bg-ink" style={{ left: `${((now - d.start) / span) * 100}%` }} />
-                  )}
+      {/* Con un ciclo de 24 h todos los días son iguales: queda plegado. En un superciclo se ve abierto. Siempre apagada, no va. */}
+      {!alwaysOff && (
+        <details id="light-week" className="group" open={!daily}>
+          <summary className="min-h-11 flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-ink-muted cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+            Próximos 7 días
+            <ChevronDown className="w-4 h-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <div id="light-projection" className="space-y-1.5">
+            <div className="flex justify-end text-[11px] text-ink-subtle">h de luz</div>
+            {days.map((d) => {
+              const span = d.end - d.start;
+              const label = `${weekdayShort(d.start)} ${new Date(d.start).getDate()}`;
+              const desc = d.windows.length
+                ? d.windows.map(([a, b]) => `de ${clockText(a)} a ${b === d.end ? '24:00' : clockText(b)}`).join(' y ')
+                : 'sin luz';
+              return (
+                <div key={d.start} className="light-day grid grid-cols-[52px_1fr_40px] items-center gap-2 text-xs">
+                  <span className="text-ink-muted">{label}</span>
+                  <div
+                    role="img"
+                    aria-label={`${label}: luz ${desc}, ${hoursText(d.lightHours)} h`}
+                    className="relative h-3.5 rounded-full bg-brand-deep/45 overflow-hidden"
+                  >
+                    {d.windows.map(([a, b]) => (
+                      <span
+                        key={a}
+                        className="absolute inset-y-0 bg-accent"
+                        style={{ left: `${((a - d.start) / span) * 100}%`, width: `${((b - a) / span) * 100}%` }}
+                      />
+                    ))}
+                    <span className="absolute inset-0 pointer-events-none" style={{ backgroundImage: GRID }} />
+                    {now >= d.start && now < d.end && (
+                      <span className="absolute -inset-y-0.5 w-0.5 bg-ink" style={{ left: `${((now - d.start) / span) * 100}%` }} />
+                    )}
+                  </div>
+                  <span className="text-right font-bold text-ink">{hoursText(Math.round(d.lightHours * 10) / 10)} h</span>
                 </div>
-                <span className="text-right font-bold text-ink">{hoursText(Math.round(d.lightHours * 10) / 10)} h</span>
+              );
+            })}
+            <div className="grid grid-cols-[52px_1fr_40px] gap-2" aria-hidden="true">
+              <span />
+              <div className="relative h-3.5 text-[11px] text-ink-subtle">
+                {TICKS.map((h) => (
+                  <span
+                    key={h}
+                    className={`light-tick absolute -translate-x-1/2 ${h % 6 ? 'opacity-60 text-[11px] top-px' : ''}`}
+                    style={{ left: `${(h / 24) * 100}%` }}
+                  >
+                    {h}
+                  </span>
+                ))}
               </div>
-            );
-          })}
-          <div className="grid grid-cols-[52px_1fr_40px] gap-2" aria-hidden="true">
-            <span />
-            <div className="relative h-3.5 text-[11px] text-ink-subtle">
-              {TICKS.map((h) => (
-                <span
-                  key={h}
-                  className={`light-tick absolute -translate-x-1/2 ${h % 6 ? 'opacity-60 text-[11px] top-px' : ''}`}
-                  style={{ left: `${(h / 24) * 100}%` }}
-                >
-                  {h}
-                </span>
-              ))}
+              <span />
             </div>
-            <span />
           </div>
-        </div>
-        {totalMs !== DAY_MS && offMs > 0 && (
-          <p id="light-shift-note" className="text-xs text-ink-muted mt-2">
-            Cada encendido dura {onH} h seguidas y arranca {hoursText(Math.abs(shift))} h {shift > 0 ? 'más tarde' : 'más temprano'} que el
-            anterior. El número de cada fila es la luz de ese día, de 0 a 24 h: cuando un encendido pasa la medianoche, una parte se
-            cuenta en el día siguiente. Por eso algunos días no suman {onH} h.
-          </p>
-        )}
-      </details>
+          {totalMs !== DAY_MS && offMs > 0 && (
+            <p id="light-shift-note" className="text-xs text-ink-muted mt-2">
+              Cada encendido dura {onH} h seguidas y arranca {hoursText(Math.abs(shift))} h {shift > 0 ? 'más tarde' : 'más temprano'} que el
+              anterior. El número de cada fila es la luz de ese día, de 0 a 24 h: cuando un encendido pasa la medianoche, una parte se
+              cuenta en el día siguiente. Por eso algunos días no suman {onH} h.
+            </p>
+          )}
+        </details>
+      )}
 
-      {device && (
+      {device && !down && (
         <div id="light-device-note" className="text-xs space-y-1">
           {device.loaded?.error ? (
-            <p className="font-bold text-error">No se pudo cargar el horario en {app}: {device.loaded.error}</p>
+            <>
+              <p className="font-bold text-error">
+                {alwaysOff ? `No se pudo sacar el horario de antes en ${app}` : `No se pudo cargar el horario en ${app}`}: {device.loaded.error}
+              </p>
+              {lastLoaded && <p id="light-last-loaded" className="font-bold text-warn-ink">Lo último cargado en el enchufe: {lastLoaded}.</p>}
+            </>
+          ) : alwaysOff ? (
+            <p className="text-ink-muted">Con 0 horas de luz, Cultiveta deja el enchufe siempre apagado.</p>
           ) : device.loaded?.mode === 'daily' ? (
             <p className="text-ink-muted">
               {device.vendor === 'ewelink' ? 'Guardado en el Sonoff como bucle diario' : `Cargado en ${app} como programación diaria`}: sigue sola aunque cierres Cultiveta.

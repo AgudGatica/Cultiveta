@@ -51,6 +51,31 @@ async function mount(element: React.ReactElement) {
   return { container, unmount: async () => { await act(async () => root.unmount()); container.remove(); } };
 }
 
+/** El servidor contesta que no hay ninguna marca conectada. */
+async function withNoBrands(fn: (flush: () => Promise<void>) => Promise<void>) {
+  const realFetch = globalThis.fetch;
+  (globalThis as any).fetch = async (url: string) => ({
+    ok: true,
+    status: 200,
+    json: async () =>
+      String(url).endsWith('/api/devices/status')
+        ? {
+            tuya: { connected: false, mock: false, region: null, accessId: '' },
+            ewelink: { connected: false, mock: false, region: null, available: false },
+            shelly: { connected: false, mock: false, server: null, ids: [] },
+            regions: { us: 'Western America' },
+          }
+        : { connected: false, mock: false, bindings: [] },
+  });
+  try {
+    await fn(async () => {
+      for (let i = 0; i < 4; i++) await act(async () => new Promise((r) => setTimeout(r, 0)));
+    });
+  } finally {
+    (globalThis as any).fetch = realFetch;
+  }
+}
+
 async function run() {
   console.log('\n================================================================');
   console.log('   EQUIPOS (ENCHUFES, SENSORES Y RIEGO)');
@@ -61,8 +86,9 @@ async function run() {
     assert(pathForView('devices') === '/equipos', 'camino');
   });
 
-  await check('2. Sin equipos: lo dice, las tres marcas se conectan y está Qué comprar', async () => {
+  await check('2. Sin equipos: lo dice, las tres marcas se conectan y está Qué comprar', () => withNoBrands(async (flush) => {
     const { container, unmount } = await mount(React.createElement(DevicesView, {}));
+    await flush();
     assert(/no conectaste ningún equipo/.test(container.querySelector('#devices-mine')?.textContent || ''), 'aviso de que no hay equipos');
     assert(!/Próximamente/i.test(container.querySelector('#devices-connect')?.textContent || ''), 'ninguna marca en "Próximamente"');
     for (const id of ['tuya', 'ewelink', 'shelly']) {
@@ -71,23 +97,25 @@ async function run() {
     }
     assert(container.querySelectorAll('.shop-item').length === SHOP_ITEMS.length, 'todos los equipos para comprar');
     await unmount();
-  });
+  }));
 
-  await check('3. Desde el ambiente: se resalta el sensor y se ven sensores para comprar', async () => {
+  await check('3. Desde el ambiente: se resalta el sensor y se ven sensores para comprar', () => withNoBrands(async (flush) => {
     const { container, unmount } = await mount(React.createElement(DevicesView, { focus: 'ambiente' }));
+    await flush();
     assert(container.querySelector('#device-use-ambiente')?.className.includes('ring-2'), 'resaltado');
     const names = [...container.querySelectorAll('.shop-item')].map((x) => x.textContent || '');
     assert(names.length === SHOP_ITEMS.filter((i) => i.section === 'sensores').length, `solo sensores: ${names.length}`);
     await unmount();
-  });
+  }));
 
-  await check('4. Los enlaces de compra van a Mercado Libre Argentina y se abren aparte', async () => {
+  await check('4. Los enlaces de compra van a Mercado Libre Argentina y se abren aparte', () => withNoBrands(async (flush) => {
     assert(mercadoLibreUrl('Enchufe inteligente  wifi') === 'https://listado.mercadolibre.com.ar/enchufe-inteligente-wifi', mercadoLibreUrl('Enchufe inteligente  wifi'));
     const { container, unmount } = await mount(React.createElement(DevicesView, {}));
+    await flush();
     const links = [...container.querySelectorAll('#devices-shop a')] as HTMLAnchorElement[];
     assert(links.length > 0 && links.every((a) => a.href.startsWith('https://listado.mercadolibre.com.ar/') && a.target === '_blank' && a.rel.includes('noopener')), 'enlaces');
     await unmount();
-  });
+  }));
 
   await check('5. El menú "Más" del celular tiene Equipos', async () => {
     const visited: string[] = [];

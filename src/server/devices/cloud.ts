@@ -14,7 +14,7 @@ import type { TuyaTimer } from './tuyaClient';
 export type Vendor = 'tuya' | 'ewelink' | 'shelly';
 export type ScheduleKind = 'timers' | 'loops' | 'toggle';
 
-export const VENDOR_APP: Record<Vendor, string> = { tuya: 'Smart Life', ewelink: 'eWeLink', shelly: 'Shelly' };
+export { VENDOR_APP } from '../../utils/deviceProblems';
 
 export const vendorOf = (id: string): Vendor => (/^ewelink-/.test(String(id)) ? 'ewelink' : /^shelly-/.test(String(id)) ? 'shelly' : 'tuya');
 

@@ -5,10 +5,12 @@
  * - Superciclo: órdenes de un solo uso para los próximos 7 días, en la categoría "cultiveta"; las que
  *   caen en el mismo minuto van juntas (Tuya acepta 30 por equipo, contando las de la persona). El
  *   servidor rellena cuando queda poco. Termina siempre con la luz apagada.
+ * - Con 0 horas de luz (o sin oscuridad) no hay cambios que programar: se borra lo que estaba cargado, así
+ *   el equipo no sigue con el horario de antes.
  * Las programaciones de la app Smart Life ("category_switch_N" de la persona) no se tocan acá.
  * En eWeLink el horario va como un bucle por toma guardado en el equipo (no vence; syncLoops).
  */
-import { cycleMs, onIntervals, DAY_MS, HOUR_MS, MIN_MS } from '../../utils/lightCycle';
+import { cycleMs, hasChanges, onIntervals, DAY_MS, HOUR_MS, MIN_MS } from '../../utils/lightCycle';
 import { offsetString, zonedClock, zonedDateKey } from './tz';
 import type { TuyaTimer } from './tuyaClient';
 import type { DeviceCloud, LoopPlan } from './cloud';
@@ -91,14 +93,22 @@ export function pickCount(ev: Event[], end: number, budget: number, codes: strin
   return n;
 }
 
-/** Ciclo de 24 h: a qué hora prende y apaga cada toma, todos los días. null = alguno no es de 24 h. */
+/** Ciclo de 24 h: a qué hora prende y apaga cada toma, todos los días. null = alguno no es de 24 h o no cambia nunca. */
 export function dailyPlan(items: LightItem[]): Array<{ code: string; on: string; off: string }> | null {
-  if (!items.every((it) => cycleMs(it).totalMs === DAY_MS && cycleMs(it).offMs > 0)) return null;
+  if (!items.every((it) => cycleMs(it).totalMs === DAY_MS && hasChanges(it))) return null;
   return items.map((it) => ({ code: it.code, on: zonedClock(it.anchorMs, it.timeZone), off: zonedClock(it.anchorMs + cycleMs(it).onMs, it.timeZone) }));
 }
 
-const signatureOf = (items: LightItem[], mode: string) =>
-  JSON.stringify([1, mode, items.map((it) => [it.code, it.lightHours, it.darkHours, it.anchorMs % cycleMs(it).totalMs, it.timeZone])]);
+const itemKey = (it: LightItem) => [it.code, it.lightHours, it.darkHours, it.anchorMs % cycleMs(it).totalMs, it.timeZone];
+const signatureOf = (items: LightItem[], mode: string) => JSON.stringify([1, mode, items.map(itemKey)]);
+
+/** ¿Al toma todavía no le llegó el horario de ahora? (item: lo que tendría que tener; null = nada). */
+export function isPending(item: LightItem | null, code: string, state: ScheduleState): boolean {
+  if (state.mode === 'server') return false; // Shelly no guarda horarios: cada cambio lo manda la revisión
+  const has = state.codes.includes(code);
+  if (!item || !hasChanges(item)) return has; // siempre apagado o siempre prendido: no tendría que quedar nada cargado
+  return !has || !state.sig.includes(JSON.stringify(itemKey(item)));
+}
 
 /** Borra lo que cargó Cultiveta en ese equipo. Devuelve cuántas programaciones de la persona hay. */
 async function clearOwn(client: DeviceCloud, deviceId: string, prev: ScheduleState | undefined): Promise<number> {
@@ -123,8 +133,11 @@ export async function clearSchedule(client: DeviceCloud, deviceId: string, prev:
  * Pone al día lo cargado en el equipo para estas luces. Solo escribe si cambió el horario o si a lo
  * cargado le queda menos de la mitad. Devuelve el estado nuevo (o el mismo si no hizo falta nada).
  */
-export async function syncSchedule(client: DeviceCloud, deviceId: string, items: LightItem[], prev: ScheduleState | undefined, t: number, force = false): Promise<ScheduleState> {
-  if (!items.length) return prev && prev.mode !== 'none' ? clearSchedule(client, deviceId, prev, t) : prev || emptySchedule(t);
+export async function syncSchedule(client: DeviceCloud, deviceId: string, all: LightItem[], prev: ScheduleState | undefined, t: number, force = false): Promise<ScheduleState> {
+  if (!all.length) return prev && prev.mode !== 'none' ? clearSchedule(client, deviceId, prev, t) : prev || emptySchedule(t);
+  const items = all.filter(hasChanges);
+  // todas quedan siempre apagadas o siempre prendidas: se saca lo cargado y no se escribe nada
+  if (!items.length) return prev && prev.mode === 'none' && !prev.error && !force ? prev : clearSchedule(client, deviceId, prev, t);
   const plan = dailyPlan(items);
   const sig = signatureOf(items, plan ? 'daily' : 'once');
   const fresh = prev && !prev.error && prev.sig === sig && (prev.mode === 'daily' || (prev.until != null && prev.until - t > Math.max(prev.span / 2, HOUR_MS)));
@@ -176,10 +189,10 @@ export async function syncSchedule(client: DeviceCloud, deviceId: string, items:
 const LOOP_LEAD = 2 * MIN_MS;
 const LOOP_CHECK = 30 * MIN_MS; // cada cuánto se mira que el bucle siga en el equipo
 
-/** Un bucle por toma desde el próximo cambio (con margen): alterna solo para siempre. Siempre prendida no lleva bucle. */
+/** Un bucle por toma desde el próximo cambio (con margen): alterna solo para siempre. Siempre prendida o siempre apagada no lleva bucle. */
 export function loopPlans(items: LightItem[], t: number): LoopPlan[] {
   return items
-    .filter((it) => cycleMs(it).onMs > 0 && cycleMs(it).offMs > 0)
+    .filter(hasChanges)
     .map((it) => {
       const { onMs, totalMs } = cycleMs(it);
       const tl = t + LOOP_LEAD;

@@ -4,6 +4,8 @@ import type { Cultivation, Watering } from '../../types';
 import { climateBindingsFor, devicesService, pumpBindingFor, useDevicesOverview } from '../../services/devicesService';
 import { CLIMATE_ROLES, DEFAULT_PUMP, describeAutoIrrigation, describeClimateRule, secondsToLiters } from '../../utils/deviceRules';
 import { wateringService } from '../../services/wateringService';
+import { whileDown } from '../../utils/deviceProblems';
+import { dayTimeText } from '../../utils/timeText';
 import { getLocalTodayDateOnly } from '../../utils/growthStageUtils';
 
 interface CropDevicesCardProps {
@@ -108,8 +110,11 @@ export const CropDevicesCard: React.FC<CropDevicesCardProps> = ({ cultivation, u
               {pump.deviceName} · {pump.label}
             </span>
           </div>
-          {pump.online === false ? (
-            <p className="text-xs font-bold text-error">El enchufe de la bomba no responde: no se puede regar.</p>
+          {pump.stale || pump.online === false ? (
+            <p id="crop-pump-down" className="text-xs text-ink-muted">
+              <b className="text-error">El enchufe de la bomba no responde{pump.stale && pump.readAt ? ` desde ${dayTimeText(pump.readAt, now)}` : ''}.</b> No se puede regar desde acá.
+              {pump.auto && pump.auto.mode !== 'off' ? ' Tampoco riega sola: regá a mano mientras tanto.' : ''}
+            </p>
           ) : watering ? (
             <div className="flex items-center justify-between gap-2">
               <p id="pump-watering" className="text-sm font-bold text-ink flex items-center gap-2">
@@ -155,7 +160,7 @@ export const CropDevicesCard: React.FC<CropDevicesCardProps> = ({ cultivation, u
                   Último: {shortWhen(pump.irrigation.last.at)} · {pump.irrigation.last.seconds} s ({liters(pump.irrigation.last.liters)})
                 </p>
               )}
-              {pump.irrigation?.note && <p className="text-xs text-ink-subtle">Ahora: {pump.irrigation.note}</p>}
+              {pump.irrigation?.note && !pump.stale && <p className="text-xs text-ink-subtle">Ahora: {pump.irrigation.note}</p>}
             </div>
           ) : (
             <p className="text-xs text-ink-subtle">Para que riegue sola (con la luz, a una hora o por humedad), activá el riego automático en Equipos.</p>
@@ -173,14 +178,20 @@ export const CropDevicesCard: React.FC<CropDevicesCardProps> = ({ cultivation, u
             </span>
             <span
               className={`px-2 py-0.5 rounded-full text-[11px] font-black tracking-wider ${
-                b.online === false ? 'bg-coral/15 text-error' : b.on ? 'bg-accent text-ink' : 'bg-brand-deep text-white'
+                b.stale || b.online === false ? 'bg-coral/15 text-error' : b.on ? 'bg-accent text-ink' : 'bg-brand-deep text-white'
               }`}
             >
-              {b.online === false ? 'SIN CONEXIÓN' : b.on ? 'PRENDIDO' : 'APAGADO'}
+              {b.stale ? 'SIN RESPUESTA' : b.online === false ? 'SIN CONEXIÓN' : b.on ? 'PRENDIDO' : 'APAGADO'}
             </span>
           </div>
           {b.climateRole && b.rule && <p className="text-xs text-ink-muted">{describeClimateRule(b.climateRole, b.rule)}</p>}
-          {b.lastReason && <p className="text-xs text-ink-subtle">Ahora: {b.lastReason}</p>}
+          {b.stale ? (
+            <p className="text-xs text-ink-muted">
+              <b className="text-error">{b.readAt ? `No responde desde ${dayTimeText(b.readAt, now)}.` : 'No responde.'}</b> {whileDown(b, now)}
+            </p>
+          ) : (
+            b.lastReason && <p className="text-xs text-ink-subtle">Ahora: {b.lastReason}</p>
+          )}
         </div>
       ))}
     </section>

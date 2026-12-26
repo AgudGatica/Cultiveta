@@ -23,6 +23,7 @@ import crypto from 'crypto';
 import type { Cultivation, CultivationTask, EnvironmentRecord, Harvest, Watering } from '../../types';
 import { isCropDone } from '../../utils/cropCardInfo';
 import { buildDailyTasks } from '../../utils/dailyTasks';
+import { isTuyaExpired } from '../../utils/deviceProblems';
 import { zonedDateKey, zonedParts } from '../devices/tz';
 import type { Firestore } from 'firebase-admin/firestore';
 
@@ -541,7 +542,7 @@ export class PushService {
     if (!d.subscriptions.length || !d.settings.equipos) return 0;
     d.sent.problem = { text, at: this.now() };
     await this.save(uid, d);
-    return this.deliver(uid, d, { title: 'Equipos: algo no funcionó', body: text, url: '/equipos', tag: 'equipos-error' }, 'high');
+    return this.deliver(uid, d, { title: isTuyaExpired(text) ? 'Smart Life dejó de responder' : 'Equipos: algo no funcionó', body: text, url: '/equipos', tag: 'equipos-error' }, 'high');
   }
 
   /** El riego automático regó (no suena de 23 a 8). */

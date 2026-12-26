@@ -1,24 +1,33 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, Plus, Power, RefreshCw, Search, Unplug, ChevronDown } from 'lucide-react';
 import type { Cultivation } from '../../types';
-import { devicesService, scheduleSnapshot, takeEwelinkReturn, completeEwelinkReturn, type DeviceBindingState, type DeviceVendor, type DevicesStatus, type SmartDevice } from '../../services/devicesService';
+import { devicesService, scheduleSnapshot, takeEwelinkReturn, completeEwelinkReturn, useDevicesOverview, type DeviceBindingState, type DeviceVendor, type DevicesStatus, type SmartDevice } from '../../services/devicesService';
 import { CLIMATE_MODE_LABEL, CLIMATE_ROLES, DEFAULT_PUMP, defaultClimateRule, describeAutoIrrigation, describeClimateRule, validatePump, type ClimateRole, type PumpConfig } from '../../utils/deviceRules';
 import { ClimateRuleEditor } from './ClimateRuleEditor';
 import { useIndoors } from '../../services/indoorService';
 import { AutoIrrigationEditor } from './AutoIrrigationEditor';
 import { ManualPowerButton, manualText } from './ManualPowerButton';
+import { BrandDownNotice } from './BrandDownNotice';
+import { VENDOR_APP as VENDOR_LABEL } from '../../utils/deviceProblems';
+
+/** Cómo está la lista de equipos (para lo que dice Equipos arriba y para mostrar u ocultar Qué comprar). */
+export interface DevicesSummary {
+  /** loading: todavía no se sabe · error: no se pudo preguntar · none: no hay ninguna marca conectada · ready: ya se sabe */
+  state: 'loading' | 'error' | 'none' | 'ready';
+  count: number;
+  /** Marcas conectadas que ahora no responden. */
+  down: DeviceVendor[];
+}
 
 interface SmartLifePanelProps {
   cultivations: Cultivation[];
   showToast?: (msg: string) => void;
-  /** Cuántos equipos hay (para mostrar u ocultar Qué comprar). */
-  onDevicesChange?: (count: number) => void;
+  onDevicesChange?: (summary: DevicesSummary) => void;
 }
 
 const FIELD = 'min-h-11 px-3 rounded-2xl bg-white border border-line text-sm text-ink focus:outline-hidden focus:border-brand w-full';
 const ITEM = 'bg-surface rounded-3xl p-4 border border-line';
 const CARD = 'bg-white rounded-[28px] p-5 sm:p-6 border border-line shadow-2xs';
-const VENDOR_LABEL: Record<DeviceVendor, string> = { tuya: 'Smart Life', ewelink: 'eWeLink', shelly: 'Shelly' };
 const VENDOR_TITLE: Record<DeviceVendor, string> = { tuya: 'Smart Life / Tuya', ewelink: 'Sonoff / eWeLink', shelly: 'Shelly' };
 const VENDORS: DeviceVendor[] = ['tuya', 'ewelink', 'shelly'];
 const SMALL = 'min-h-9 px-2 rounded-xl bg-white border border-line text-xs text-ink';
@@ -119,24 +128,26 @@ export const SmartLifePanel: React.FC<SmartLifePanelProps> = ({ cultivations, sh
   const [adding, setAdding] = useState<DeviceVendor | null>(null);
   const [shellyForm, setShellyForm] = useState({ server: '', authKey: '', ids: '' });
   const [listErrors, setListErrors] = useState<Partial<Record<DeviceVendor, string>>>({});
+  const [lastReadAt, setLastReadAt] = useState<Partial<Record<DeviceVendor, number | null>>>({});
 
   const toast = (m: string) => showToast?.(m);
   const indoors = useIndoors();
+  const overview = useDevicesOverview();
 
-  /** Lee los equipos; devuelve la lista (null si no se pudo). */
-  const loadDevices = useCallback(async (): Promise<SmartDevice[] | null> => {
+  /** Lee los equipos; devuelve la lista y las marcas que fallaron (null si no se pudo preguntar). */
+  const loadDevices = useCallback(async () => {
     try {
-      const { devices: list, errors } = await devicesService.listDevicesWithErrors();
-      setDevices(list);
-      setListErrors(errors);
-      onDevicesChange?.(list.length);
+      const r = await devicesService.listDevicesWithErrors();
+      setDevices(r.devices);
+      setListErrors(r.errors);
+      setLastReadAt(r.lastReadAt);
       setError(null);
-      return list;
+      return r;
     } catch (e: any) {
       setError(e?.message || 'No se pudieron leer los equipos.');
       return null;
     }
-  }, [onDevicesChange]);
+  }, []);
 
   const loadStatus = useCallback(async () => {
     try {
@@ -145,12 +156,12 @@ export const SmartLifePanel: React.FC<SmartLifePanelProps> = ({ cultivations, sh
       if (s.tuya.connected || s.ewelink?.connected || s.shelly?.connected) await loadDevices();
       else {
         setDevices(null);
-        onDevicesChange?.(0);
+        setListErrors({});
       }
     } catch (e: any) {
       setError(e?.message || 'No hay conexión con el servidor de Cultiveta.');
     }
-  }, [loadDevices, onDevicesChange]);
+  }, [loadDevices]);
 
   useEffect(() => {
     // vuelta del inicio de sesión de eWeLink: se termina de conectar acá
@@ -227,8 +238,15 @@ export const SmartLifePanel: React.FC<SmartLifePanelProps> = ({ cultivations, sh
 
   const disconnect = (v: DeviceVendor) => {
     const app = VENDOR_LABEL[v];
-    const what = v === 'shelly' ? 'Se apagan las bombas de Shelly asignadas y se borra la clave.' : `Se borra lo que Cultiveta cargó en ${app}, vuelven tus programaciones de la app ${app} y se borran las claves.`;
-    if (!window.confirm(`${what} ¿Desconectar ${app}?`)) return;
+    // sin respuesta no se puede deshacer nada en los equipos: solo se borran las claves de acá
+    const what = listErrors[v]
+      ? v === 'shelly'
+        ? 'Shelly no responde: si quedó una bomba prendida, apagala desde la app Shelly. Se borra la clave.'
+        : `${app} no responde: Cultiveta no puede apagar nada ni borrar el horario que cargó en tus enchufes. Eso lo vas a tener que hacer desde la app ${app}. Se borran las claves y lo que asignaste.`
+      : v === 'shelly'
+        ? 'Se apagan las bombas de Shelly asignadas y se borra la clave.'
+        : `Se borra lo que Cultiveta cargó en ${app}, vuelven tus programaciones de la app ${app} y se borran las claves.`;
+    if (!window.confirm(`${what} ¿Desconectar ${app}${listErrors[v] ? ' igual' : ''}?`)) return;
     run(`disconnect-${v}`, async () => {
       if (v === 'tuya') await devicesService.disconnectTuya();
       else if (v === 'ewelink') await devicesService.disconnectEwelink();
@@ -241,15 +259,26 @@ export const SmartLifePanel: React.FC<SmartLifePanelProps> = ({ cultivations, sh
   const searchNew = (v: DeviceVendor) =>
     run(`search-${v}`, async () => {
       const before = new Set((devices || []).map((d) => d.id));
-      const list = await loadDevices();
-      if (!list) return;
-      const fresh = list.filter((d) => !before.has(d.id));
+      const r = await loadDevices();
+      if (!r) return;
+      if (r.errors[v]) return toast(`${VENDOR_LABEL[v]} no responde: todavía no se pueden buscar equipos nuevos.`);
+      const fresh = r.devices.filter((d) => !before.has(d.id));
       if (fresh.length) setAdding(null);
       toast(
         fresh.length
           ? `Listo: ${fresh.length === 1 ? `apareció ${fresh[0].name}` : `aparecieron ${fresh.length} equipos`}. Lo ves abajo, en Tus equipos.`
           : `No apareció ningún equipo nuevo de ${VENDOR_LABEL[v]}: fijate que esté agregado en su app, con la misma cuenta.`
       );
+    });
+
+  /** Una marca que no respondía: se vuelve a leer y se avisa cómo quedó. */
+  const retry = (v: DeviceVendor) =>
+    run(`retry-${v}`, async () => {
+      const r = await loadDevices();
+      if (!r) return;
+      if (r.errors[v]) return toast(`${VENDOR_LABEL[v]} sigue sin responder.`);
+      toast(`Listo: ${VENDOR_LABEL[v]} volvió a responder.`);
+      await devicesService.refreshOverview().catch(() => {}); // el inicio y los cultivos dejan de avisarlo
     });
 
   const sensorIn = (id: string) => (devices || []).some((x) => x.sensorBindings.some((sb) => sb.role === 'sensor_th' && sb.cultivationId === id));
@@ -300,6 +329,14 @@ export const SmartLifePanel: React.FC<SmartLifePanelProps> = ({ cultivations, sh
     return st.shelly?.connected ? `Conectado${st.shelly.mock ? ' · Shelly de prueba' : st.shelly.server ? ` · ${st.shelly.server}` : ''}` : null;
   };
 
+  const down = VENDORS.filter((v) => connectedText(v) && listErrors[v]);
+  const downKey = down.join(',');
+  const count = devices?.length || 0;
+  const state: DevicesSummary['state'] = st && !anyConnected ? 'none' : st && devices ? 'ready' : error ? 'error' : 'loading';
+  useEffect(() => {
+    onDevicesChange?.({ state, count, down: downKey ? (downKey.split(',') as DeviceVendor[]) : [] });
+  }, [onDevicesChange, state, count, downKey]);
+
   /** Pasos para sumar otro equipo de una marca que ya está conectada. */
   const addPanel = (v: DeviceVendor) => (
     <div id={`${v}-add-steps`} className="space-y-2">
@@ -324,7 +361,7 @@ export const SmartLifePanel: React.FC<SmartLifePanelProps> = ({ cultivations, sh
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
             <p className="text-sm font-bold text-ink">{VENDOR_TITLE[v]}</p>
-            <p className={`text-xs ${connected ? 'text-ok-ink font-bold' : 'text-ink-muted'}`}>{connected || desc}</p>
+            <p className={`text-xs ${!connected ? 'text-ink-muted' : listErrors[v] ? 'text-error font-bold' : 'text-ok-ink font-bold'}`}>{connected && listErrors[v] ? 'Conectado, pero no responde' : connected || desc}</p>
           </div>
           {connected ? (
             <button type="button" id={`${v}-add`} aria-expanded={adding === v} onClick={() => setAdding(adding === v ? null : v)} className="cultiveta-btn-secondary text-xs">
@@ -396,7 +433,7 @@ export const SmartLifePanel: React.FC<SmartLifePanelProps> = ({ cultivations, sh
           {busy === 'connect' ? 'Conectando…' : 'Conectar Smart Life'}
         </button>
       </form>
-      <p className="text-xs text-ink-subtle">Las claves quedan guardadas solo en el servidor de Cultiveta; la app nunca las vuelve a mostrar.</p>
+      <p className="text-xs text-ink-subtle">Las claves quedan guardadas solo en el servidor de Cultiveta; la app nunca las vuelve a mostrar. IoT Core es gratis, pero vence cada tanto: cuando pase, Cultiveta te avisa y te dice cómo renovarlo.</p>
       <button type="button" id="tuya-mock" onClick={() => connect(true)} className="cultiveta-btn-secondary text-xs w-full justify-center">
         Probar con una zapatilla de prueba (sin cuenta)
       </button>
@@ -466,6 +503,17 @@ export const SmartLifePanel: React.FC<SmartLifePanelProps> = ({ cultivations, sh
 
   return (
     <div id="smartlife-devices" className="space-y-5">
+      {down.map((v) => (
+        <BrandDownNotice
+          key={v}
+          vendor={v}
+          reason={listErrors[v]}
+          since={lastReadAt[v]}
+          bindings={overview.bindings.filter((b) => (b.vendor || 'tuya') === v)}
+          busy={busy === `retry-${v}`}
+          onRetry={() => retry(v)}
+        />
+      ))}
       <section id="devices-connect" className={`${CARD} space-y-3`}>
         <div>
           <h2 className="text-sm font-bold text-ink">{anyConnected ? 'Sumar equipos' : 'Conectar un equipo nuevo'}</h2>
@@ -489,7 +537,13 @@ export const SmartLifePanel: React.FC<SmartLifePanelProps> = ({ cultivations, sh
         ) : (
           VENDORS.map((v) => brandRow(v))
         )}
-        {!st && <p className="text-xs text-ink-muted">{error || 'Cargando tus marcas…'}</p>}
+        {!st && <p className={`text-xs ${error ? 'font-bold text-error' : 'text-ink-muted'}`}>{error || 'Cargando tus marcas…'}</p>}
+        {!st && error && (
+          <button type="button" id="devices-retry" disabled={busy === 'status'} onClick={() => run('status', loadStatus)} className="cultiveta-btn-primary text-xs disabled:opacity-50">
+            <RefreshCw className={`w-3.5 h-3.5 ${busy === 'status' ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <span>{busy === 'status' ? 'Probando…' : 'Volver a probar'}</span>
+          </button>
+        )}
         {st && !anyConnected && error && <p className="text-xs font-bold text-error">{error}</p>}
       </section>
 
@@ -507,7 +561,7 @@ export const SmartLifePanel: React.FC<SmartLifePanelProps> = ({ cultivations, sh
             <div key={v} id={`device-connected-${v}`} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface border border-line px-3 py-2">
               <div className="min-w-0">
                 <p className="text-xs font-bold text-ink">{VENDOR_TITLE[v]}</p>
-                <p className="text-xs font-bold text-ok-ink truncate">{connectedText(v)}</p>
+                <p className={`text-xs font-bold truncate ${listErrors[v] ? 'text-error' : 'text-ok-ink'}`}>{listErrors[v] ? 'No responde' : connectedText(v)}</p>
               </div>
               <button type="button" id={`${v}-disconnect`} onClick={() => disconnect(v)} disabled={busy === `disconnect-${v}`} className="cultiveta-btn-secondary text-xs text-error disabled:opacity-50">
                 <Unplug className="w-3.5 h-3.5" aria-hidden="true" />
@@ -516,14 +570,10 @@ export const SmartLifePanel: React.FC<SmartLifePanelProps> = ({ cultivations, sh
             </div>
           ))}
         </div>
-      {Object.values(listErrors).map((m) => (
-        <p key={m} className="text-xs font-bold text-error">
-          {m}
-        </p>
-      ))}
       {error && <p className="text-xs font-bold text-error">{error}</p>}
-      {!devices && <p className="text-xs text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> Leyendo tus equipos…</p>}
-      {devices && !devices.length && (
+      {!devices && !error && <p className="text-xs text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> Leyendo tus equipos…</p>}
+      {devices && !devices.length && down.length > 0 && <p className="text-xs text-ink-muted">Tus equipos vuelven a aparecer acá cuando {VENDOR_LABEL[down[0]]} responda.</p>}
+      {devices && !devices.length && !down.length && (
         <p className="text-xs text-ink-muted">No aparece ningún equipo: agregalos primero en la app de su marca (en Smart Life, además, vinculá tu cuenta al proyecto: Devices → Link App Account) y tocá Actualizar.</p>
       )}
       {devices?.map((d) => (

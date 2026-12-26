@@ -61,6 +61,7 @@ import { StageConfigModal } from './timeline/StageConfigModal';
 import { StageTransitionModal } from './timeline/StageTransitionModal';
 import {
   getStagesForCultivation,
+  stageHoursNow,
   getNextStage,
   calculateTimelineMetrics,
   getStageIcon,
@@ -77,6 +78,8 @@ import { LightCycleCard, type LightSchedule } from './LightCycleCard';
 import { CropDevicesCard } from './CropDevicesCard';
 import { useDevicesOverview, lightBindingFor, sensorBindingFor, pumpBindingFor } from '../../services/devicesService';
 import { environmentService } from '../../services/environmentService';
+import { envRecordAt } from '../../utils/ambientEvaluation';
+import { agoText } from '../../utils/timeText';
 import { dec } from '../../utils/formatNumber';
 import { TransferCropModal } from '../indoors/TransferCropModal';
 
@@ -155,11 +158,7 @@ export const CultivationDetailView: React.FC<CultivationDetailViewProps> = ({
   const outdoor = indoor ? isExteriorAmbient(indoor) : cultivation.type !== 'Indoor';
   const envSensor = outdoor ? null : sensorBindingFor(devicesOverview, cultivation.id, 'sensor_th') || (indoor ? sensorBindingFor(devicesOverview, indoor.id, 'sensor_th') : null);
   const soilSensor = sensorBindingFor(devicesOverview, cultivation.id, 'sensor_soil');
-  const sensorAgo = (ms: number | null) => {
-    if (!ms) return '';
-    const min = Math.max(0, Math.round((Date.now() - ms) / 60000));
-    return min < 1 ? 'recién' : min < 60 ? `hace ${min} min` : `hace ${Math.round(min / 60)} h`;
-  };
+  const sensorAgo = (ms: number | null) => (ms ? agoText(ms, Date.now()) : '');
   const [isHarvestModalOpen, setIsHarvestModalOpen] = useState(false);
   const [harvestToEdit, setHarvestToEdit] = useState<Harvest | null>(null);
   const [isCalendarModalOpen, setIsCalendarModalOpen] = useState(false);
@@ -192,6 +191,10 @@ export const CultivationDetailView: React.FC<CultivationDetailViewProps> = ({
 
   const lastWatering = cropWaterings[0];
   const lastEnv = cropEnv[0];
+  // un sensor que no responde no dice cómo está ahora: vale lo último anotado, si es más nuevo
+  const envDown = !!envSensor && (!!envSensor.stale || envSensor.online === false);
+  const envMeasured = envSensor?.sensors && (envSensor.sensors.temperature != null || envSensor.sensors.humidity != null) ? envSensor.sensors : null;
+  const envNow = envMeasured && !(envDown && lastEnv && envRecordAt(lastEnv) > (envSensor?.readAt || 0)) ? envMeasured : null;
   const feedTarget = React.useMemo(() => feedTargetFor(cultivation, cropWaterings), [cultivation, cropWaterings]);
   const livingGuide = React.useMemo(() => livingSoilGuide(cultivation), [cultivation]);
   const tank = React.useMemo(() => tankStatus(cultivation, cropWaterings), [cultivation, cropWaterings]);
@@ -531,7 +534,7 @@ export const CultivationDetailView: React.FC<CultivationDetailViewProps> = ({
                         </div>
                         <div className={`text-[11px] font-medium mt-0.5 ${isActive ? 'text-white/80' : 'text-ink-subtle'}`}>
                           {st.expectedDurationDays}d
-                          {st.photoperiodHoursLight !== undefined && ` · ${st.photoperiodHoursLight}h`}
+                          {stageHoursNow(st, cultivation) && ` · ${stageHoursNow(st, cultivation)!.lightHours}h`}
                         </div>
                       </button>
                     );
@@ -720,8 +723,8 @@ export const CultivationDetailView: React.FC<CultivationDetailViewProps> = ({
                 {lastWatering && wateringAnalysis.daysSinceWatering !== null && !wateringAnalysis.isOverdue && <span className="block">Hace {wateringAnalysis.daysSinceWatering} d</span>}
               </span>
               {soilSensor?.sensors?.soil != null && (
-                <span id="soil-sensor-reading" className="mt-1 block text-xs font-bold text-brand">
-                  Sustrato {soilSensor.sensors.soil}% · {sensorAgo(soilSensor.readAt)}
+                <span id="soil-sensor-reading" className={`mt-1 block text-xs font-bold ${soilSensor.stale ? 'text-error' : 'text-brand'}`}>
+                  {soilSensor.stale ? `La sonda no responde. Último dato: ${soilSensor.sensors.soil}%, ${sensorAgo(soilSensor.readAt)}` : `Sustrato ${soilSensor.sensors.soil}% · ${sensorAgo(soilSensor.readAt)}`}
                 </span>
               )}
               {onOpenDevices && !soilSensor && !pumpBindingFor(devicesOverview, cultivation.id) && (
@@ -739,7 +742,7 @@ export const CultivationDetailView: React.FC<CultivationDetailViewProps> = ({
 
             <div className="bg-white rounded-3xl p-5 border border-line shadow-2xs relative group">
               <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <span className="text-xs font-semibold text-ink-subtle block">{outdoor ? 'Clima de tu zona' : envSensor ? 'Ambiente ahora' : 'Último ambiente'}</span>
+                <span className="text-xs font-semibold text-ink-subtle block">{outdoor ? 'Clima de tu zona' : envSensor && !envDown ? 'Ambiente ahora' : 'Último ambiente'}</span>
                 <button
                   type="button"
                   onClick={() => onEditCultivation(cultivation)}
@@ -751,8 +754,8 @@ export const CultivationDetailView: React.FC<CultivationDetailViewProps> = ({
                 </button>
               </div>
               <div className="text-lg font-extrabold text-ink mt-1">
-                {envSensor?.sensors && (envSensor.sensors.temperature != null || envSensor.sensors.humidity != null)
-                  ? `${dec(envSensor.sensors.temperature)} °C | ${dec(envSensor.sensors.humidity)} %`
+                {envNow
+                  ? `${dec(envNow.temperature)} °C | ${dec(envNow.humidity)} %`
                   : lastEnv
                     ? `${dec(lastEnv.temperatureC)} °C | ${dec(lastEnv.humidityPct)} %`
                     : 'Sin registros'}
@@ -767,14 +770,18 @@ export const CultivationDetailView: React.FC<CultivationDetailViewProps> = ({
                 </span>
               )}
               {envSensor && (
-                <span id="env-sensor-source" className="block text-xs font-bold text-brand">
-                  {envSensor.online === false ? 'Sensor sin conexión' : `Medido por ${envSensor.deviceName} · ${sensorAgo(envSensor.readAt)}`}
+                <span id="env-sensor-source" className={`block text-xs font-bold ${envDown ? 'text-error' : 'text-brand'}`}>
+                  {envSensor.stale
+                    ? `El sensor no responde (${sensorAgo(envSensor.readAt) || 'sin datos'}).${envNow ? ' Es lo último que midió.' : lastEnv ? ' Es lo último que anotaste.' : ''}`
+                    : envSensor.online === false
+                      ? 'Sensor sin conexión'
+                      : `Medido por ${envSensor.deviceName} · ${sensorAgo(envSensor.readAt)}`}
                 </span>
               )}
               <div className="flex items-center justify-between gap-1 text-xs text-ink-subtle font-medium mt-0.5">
                 <span>
-                  {envSensor?.sensors?.temperature != null && envSensor.sensors.humidity != null
-                    ? `VPD: ${dec(environmentService.calculateVPD(envSensor.sensors.temperature, envSensor.sensors.humidity))} kPa`
+                  {envNow?.temperature != null && envNow.humidity != null
+                    ? `VPD: ${dec(environmentService.calculateVPD(envNow.temperature, envNow.humidity))} kPa`
                     : lastEnv?.vpdKPa
                       ? `VPD: ${dec(lastEnv.vpdKPa)} kPa`
                       : 'Temp y humedad'}

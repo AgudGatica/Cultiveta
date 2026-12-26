@@ -7,7 +7,8 @@ import { localStore } from './localStore';
 import { subscribeCollection } from './dataSyncHelper';
 import { cultivationService } from './cultivationService';
 import { environmentService } from './environmentService';
-import { ambientEnvironment, ambientForCrop, autoAmbientId, cropTypeForAmbient, environmentForCropType, isExteriorAmbient } from '../utils/indoors';
+import { ambientEnvironment, ambientForCrop, autoAmbientId, cropTypeForAmbient, cropsInIndoor, environmentForCropType, isExteriorAmbient } from '../utils/indoors';
+import { isCropDone } from '../utils/cropCardInfo';
 import { getLocalTodayDateOnly } from '../utils/growthStageUtils';
 import { cloudWrite } from './cloudWrite';
 
@@ -23,6 +24,8 @@ const setCache = (list: Indoor[]) => {
   cache = list;
   listeners.forEach((fn) => fn());
 };
+/** ¿Tiene horas de luz cargadas? 0 también cuenta: es un ambiente a oscuras (para secar, por ejemplo). */
+const hasLightHours = (i: Indoor) => i.lighting?.photoperiodHoursLight != null;
 const lastUserId = () => (typeof window !== 'undefined' ? localStorage.getItem('cultiveta_last_user_id') || 'default_user' : 'default_user');
 
 export const indoorService = {
@@ -101,7 +104,7 @@ export const indoorService = {
 
   /** Pasa un cultivo a otro ambiente. Si es interior y todavía no tiene luz cargada, toma la del cultivo. */
   async moveCrop(crop: Cultivation, to: Indoor, userId?: string): Promise<Cultivation> {
-    if (!isExteriorAmbient(to) && !to.lighting?.photoperiodHoursLight && crop.lighting) {
+    if (!isExteriorAmbient(to) && !hasLightHours(to) && crop.lighting) {
       await indoorService.updateIndoor(to.id, { lighting: crop.lighting }, userId);
     }
     const updates: Partial<Cultivation> = { indoorId: to.id };
@@ -137,11 +140,19 @@ export const indoorService = {
 
   /** Mete un cultivo en el indoor. Si el indoor todavía no tiene luz cargada, toma la del cultivo. */
   async addCrop(indoor: Indoor, crop: Cultivation, userId?: string): Promise<Cultivation> {
-    if (!indoor.lighting?.photoperiodHoursLight && crop.lighting) {
+    if (!hasLightHours(indoor) && crop.lighting) {
       await indoorService.updateIndoor(indoor.id, { lighting: crop.lighting }, userId);
     }
     await cultivationService.updateCultivation(crop.id, { indoorId: indoor.id }, userId);
-    return { ...crop, indoorId: indoor.id, lighting: indoor.lighting?.photoperiodHoursLight ? indoor.lighting : crop.lighting };
+    return { ...crop, indoorId: indoor.id, lighting: hasLightHours(indoor) ? indoor.lighting : crop.lighting };
+  },
+
+  /** Las otras plantas del ambiente interior de un cultivo que siguen creciendo: con 0 horas de luz se quedarían a oscuras. */
+  growingWith(crop: Cultivation, userId?: string): Cultivation[] {
+    const indoor = crop.indoorId ? indoorService.getIndoors().find((i) => i.id === crop.indoorId) : undefined;
+    if (!indoor || isExteriorAmbient(indoor)) return [];
+    const all = localStore.getItems<Cultivation>('cultivations', userId || lastUserId());
+    return cropsInIndoor(all, indoor.id).filter((c) => c.id !== crop.id && !isCropDone(c));
   },
 
   /** Saca un cultivo del indoor: se queda con la luz que tenía el indoor. */

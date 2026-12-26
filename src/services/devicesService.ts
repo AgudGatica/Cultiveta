@@ -6,8 +6,9 @@
 import { useSyncExternalStore } from 'react';
 import { authFetch } from './apiClient';
 import type { Cultivation } from '../types';
-import { cycleFromLighting, cycleMs, isDailyCycle, lightAnchor } from '../utils/lightCycle';
+import { cycleFromLighting, cycleMs, isAlwaysOff, isDailyCycle, lightAnchor } from '../utils/lightCycle';
 import type { AutoIrrigation, ClimateRole, ClimateRule, PumpConfig } from '../utils/deviceRules';
+import { VENDOR_APP } from '../utils/deviceProblems';
 
 export type DeviceRole = 'light' | 'pump' | 'climate' | 'sensor_th' | 'sensor_soil';
 export type DeviceVendor = 'tuya' | 'ewelink' | 'shelly';
@@ -64,7 +65,12 @@ export interface DeviceBindingState {
   on: boolean | null;
   sensors: SensorReadings | null;
   readAt: number | null;
-  loaded: { mode: 'once' | 'daily' | 'loop' | 'server' | 'none'; until: number | null; daily: { on: string; off: string } | null; error: string | null } | null;
+  /** Hace más de media hora que no se puede leer: "on", "online" y "sensors" son de readAt, no de ahora. */
+  stale?: boolean;
+  /** Por qué no se puede leer (si se sabe). */
+  readError?: string | null;
+  /** pending: el horario de ahora todavía no le llegó (tiene el anterior, o nada). */
+  loaded: { mode: 'once' | 'daily' | 'loop' | 'server' | 'none'; until: number | null; daily: { on: string; off: string } | null; error: string | null; pending?: boolean } | null;
 }
 
 export interface DevicesOverview {
@@ -112,6 +118,8 @@ async function api<T>(method: string, path: string, body?: unknown): Promise<T> 
 /** Lo que el servidor necesita del horario de la luz: horas y un encendido calculado con la hora local. */
 export function scheduleSnapshot(cultivation: Pick<Cultivation, 'lighting'>, nowMs = Date.now()): LightScheduleSnapshot | null {
   const cycle = cycleFromLighting(cultivation.lighting);
+  // 0 horas de luz: siempre apagada, aunque no tenga hora de encendido
+  if (isAlwaysOff(cycle)) return { ...cycle, anchorMs: lightAnchor({ lightsOnTime: '00:00' }, nowMs)!, timeZone: localTimeZone() };
   const daily = isDailyCycle(cycle);
   const date = daily ? '' : cultivation.lighting?.lightsOnDate || '';
   if (!daily && !date) return null;
@@ -119,6 +127,25 @@ export function scheduleSnapshot(cultivation: Pick<Cultivation, 'lighting'>, now
   if (anchorMs == null) return null;
   return { lightHours: cycle.lightHours, darkHours: cycle.darkHours, anchorMs, timeZone: localTimeZone() };
 }
+
+/**
+ * El horario que hay que mandarle a la luz o a la bomba de un lugar; undefined si no hay nada que mandar. Sin la hora o el
+ * día de un encendido no hay horario (null): a la bomba se le saca, pero a una luz no, porque quedaría como esté, prendida
+ * o apagada.
+ */
+export function scheduleToPush(
+  owner: Pick<Cultivation, 'lighting'>,
+  b: Pick<DeviceBindingState, 'cultivationId' | 'schedule'>,
+  bindings: Array<Pick<DeviceBindingState, 'cultivationId' | 'role'>>,
+  nowMs = Date.now()
+): LightScheduleSnapshot | null | undefined {
+  const next = scheduleSnapshot(owner, nowMs);
+  if (sameSchedule(next, b.schedule ?? null)) return undefined;
+  // se manda por lugar: sacárselo a la bomba se lo sacaría también a la luz de ahí
+  if (!next && bindings.some((x) => x.role === 'light' && x.cultivationId === b.cultivationId)) return undefined;
+  return next;
+}
+
 /** Zona horaria del navegador (con la que se cargan los horarios y el riego automático). */
 export function localTimeZone(): string {
   try {
@@ -131,6 +158,7 @@ export function localTimeZone(): string {
 /** ¿Es el mismo horario? (el encendido puede venir de otro día del mismo ciclo). */
 export function sameSchedule(a?: LightScheduleSnapshot | null, b?: LightScheduleSnapshot | null): boolean {
   if (!a || !b) return !a && !b;
+  if (!(a.lightHours > 0) && !(b.lightHours > 0)) return true; // las dos, siempre apagada
   const total = cycleMs(a).totalMs;
   return a.lightHours === b.lightHours && a.darkHours === b.darkHours && a.timeZone === b.timeZone && total > 0 && ((a.anchorMs - b.anchorMs) % total + total) % total === 0;
 }
@@ -140,6 +168,23 @@ export const pumpBindingFor = (o: DevicesOverview, cultivationId: string) => o.b
 export const climateBindingsFor = (o: DevicesOverview, cultivationId: string) => o.bindings.filter((b) => b.cultivationId === cultivationId && b.role === 'climate');
 export const sensorBindingFor = (o: DevicesOverview, cultivationId: string, role: 'sensor_th' | 'sensor_soil') =>
   o.bindings.find((b) => b.cultivationId === cultivationId && b.role === role) || null;
+
+/** Una marca que dejó de responder: desde cuándo, por qué y qué equipos asignados quedaron sin leer. */
+export interface DownBrand {
+  vendor: DeviceVendor;
+  since: number | null;
+  reason: string | null;
+  bindings: DeviceBindingState[];
+}
+/** Las marcas de las que no se puede leer ningún equipo asignado (si falla uno solo, lo dice ese equipo). */
+export function downBrands(o: DevicesOverview): DownBrand[] {
+  return (Object.keys(VENDOR_APP) as DeviceVendor[])
+    .map((vendor) => {
+      const bindings = o.bindings.filter((b) => (b.vendor || 'tuya') === vendor);
+      return { vendor, bindings, since: Math.max(0, ...bindings.map((b) => b.readAt || 0)) || null, reason: bindings.find((b) => b.readError)?.readError || null };
+    })
+    .filter((d) => d.bindings.length > 0 && d.bindings.every((b) => b.stale));
+}
 
 export const devicesService = {
   getOverview: () => current,
@@ -192,8 +237,13 @@ export const devicesService = {
     await devicesService.refreshOverview();
   },
   listDevices: () => api<{ devices: SmartDevice[] }>('GET', '/api/devices').then((r) => r.devices),
-  /** Los equipos y, si una marca falló, su error (las otras se ven igual). */
-  listDevicesWithErrors: () => api<{ devices: SmartDevice[]; errors?: Partial<Record<DeviceVendor, string>> }>('GET', '/api/devices').then((r) => ({ devices: r.devices || [], errors: r.errors || {} })),
+  /** Los equipos y, si una marca falló, su error y la última vez que se la pudo leer (las otras se ven igual). */
+  listDevicesWithErrors: () =>
+    api<{ devices: SmartDevice[]; errors?: Partial<Record<DeviceVendor, string>>; lastReadAt?: Partial<Record<DeviceVendor, number | null>> }>('GET', '/api/devices').then((r) => ({
+      devices: r.devices || [],
+      errors: r.errors || {},
+      lastReadAt: r.lastReadAt || {},
+    })),
   async bind(body: { deviceId: string; code: string; role: DeviceRole; cultivationId: string; cultivationName: string; targetKind?: 'cultivation' | 'indoor'; schedule?: LightScheduleSnapshot | null; climateRole?: ClimateRole; rule?: ClimateRule; pump?: PumpConfig }) {
     await api('POST', '/api/devices/bindings', body);
     await devicesService.refreshOverview();

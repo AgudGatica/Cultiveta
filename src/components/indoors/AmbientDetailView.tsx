@@ -80,11 +80,14 @@ export const AmbientDetailView: React.FC<AmbientDetailViewProps> = ({
   }, [envRecords, cropKey, ambient.id]);
   const history = useMemo(() => ambientHistory(ambientRecords), [ambientRecords]);
   const lastRecord = ambientRecords.filter((r) => Number.isFinite(r.temperatureC) && Number.isFinite(r.humidityPct)).sort((a, b) => envRecordAt(b) - envRecordAt(a))[0];
-  let reading: AmbientReading | null = null;
-  if (sensor?.online === false) reading = { temperatureC: 0, humidityPct: 0, at: sensor.readAt || 0, source: 'sensor', deviceName: sensor.deviceName, offline: true };
-  else if (sensor?.sensors?.temperature != null && sensor.sensors.humidity != null) {
+  let reading: AmbientReading | null = lastRecord
+    ? { temperatureC: lastRecord.temperatureC, humidityPct: lastRecord.humidityPct, at: envRecordAt(lastRecord), source: lastRecord.isAutoLogged ? 'auto' : 'manual' }
+    : null;
+  // si el sensor no responde, lo que se sabe de él es viejo: se muestra solo si no hay algo anotado después
+  const sensorDown = sensor && (sensor.stale || sensor.online === false) ? { deviceName: sensor.deviceName, since: sensor.stale ? sensor.readAt : null } : null;
+  if (sensor?.sensors?.temperature != null && sensor.sensors.humidity != null && sensor.online !== false && (!sensorDown || !reading || (sensor.readAt || 0) > reading.at)) {
     reading = { temperatureC: sensor.sensors.temperature, humidityPct: sensor.sensors.humidity, at: sensor.readAt || Date.now(), source: 'sensor', deviceName: sensor.deviceName };
-  } else if (lastRecord) reading = { temperatureC: lastRecord.temperatureC, humidityPct: lastRecord.humidityPct, at: envRecordAt(lastRecord), source: lastRecord.isAutoLogged ? 'auto' : 'manual' };
+  }
   const located = crops.some((c) => c.locationCoordinates && typeof c.locationCoordinates.lat === 'number');
 
   // Exterior: la zona de las plantas para medir el clima solo (redondeada: alcanza con el barrio, unos 1 km)
@@ -217,6 +220,7 @@ export const AmbientDetailView: React.FC<AmbientDetailViewProps> = ({
 
       <AmbientClimateCard
         reading={reading}
+        sensorDown={sensorDown}
         targets={targets}
         history={history}
         now={now}

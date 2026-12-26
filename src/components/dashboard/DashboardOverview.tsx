@@ -7,6 +7,7 @@ import { EmptyState } from '../common/EmptyState';
 import { TodayTasksCard } from './TodayTasksCard';
 import { PushPromptCard } from './PushPromptCard';
 import { ActiveCropCard } from './ActiveCropCard';
+import { DevicesDownBanner } from '../devices/DevicesDownBanner';
 import { AmbientCard } from '../indoors/AmbientCard';
 import { GeneticCard } from '../indoors/GeneticCard';
 import { useGeneticsCatalogPhotos } from '../../hooks/useGeneticsCatalogPhotos';
@@ -39,6 +40,8 @@ interface DashboardOverviewProps {
   onCreateIndoorClick?: () => void;
   /** Pestaña Plantas: abrir una genética dentro de su ambiente. */
   onOpenGenetic?: (entry: GeneticEntry) => void;
+  /** Lleva a Equipos (si una marca dejó de responder). */
+  onOpenDevices?: () => void;
 }
 
 type GardenTab = 'ambientes' | 'plantas';
@@ -80,6 +83,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
   onOpenIndoor,
   onCreateIndoorClick,
   onOpenGenetic,
+  onOpenDevices,
 }) => {
   const activeCrops = useMemo(() => cultivations.filter((c) => !isCropFinished(c)), [cultivations]);
   const loose = useMemo(() => cropsWithoutAmbient(cultivations), [cultivations]);
@@ -133,6 +137,8 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
           )}
         </div>
       )}
+
+      <DevicesDownBanner onOpenDevices={onOpenDevices} />
 
       {isInitialLoading ? (
         <div role="status" aria-label="Cargando tus cultivos" className="space-y-4">

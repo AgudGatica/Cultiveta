@@ -4,6 +4,8 @@ import { devicesService, type DeviceBindingState } from '../../services/devicesS
 import { CLIMATE_MODE_LABEL, CLIMATE_ROLES, describeClimateRule } from '../../utils/deviceRules';
 import { ClimateRuleEditor } from '../devices/ClimateRuleEditor';
 import { ManualPowerButton, manualText } from '../devices/ManualPowerButton';
+import { whileDown } from '../../utils/deviceProblems';
+import { dayTimeText } from '../../utils/timeText';
 
 interface AmbientDevicesCardProps {
   /** Equipos de clima asignados al ambiente (extractor, intracción, ventilador…). */
@@ -62,10 +64,10 @@ export const AmbientDevicesCard: React.FC<AmbientDevicesCardProps> = ({ devices,
                 </div>
                 <span
                   className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] font-black tracking-wider ${
-                    b.online === false ? 'bg-coral/15 text-error' : b.on ? 'bg-accent text-ink' : 'bg-brand-deep text-white'
+                    b.stale || b.online === false ? 'bg-coral/15 text-error' : b.on ? 'bg-accent text-ink' : 'bg-brand-deep text-white'
                   }`}
                 >
-                  {b.online === false ? 'SIN CONEXIÓN' : b.on ? 'PRENDIDO' : 'APAGADO'}
+                  {b.stale ? 'SIN RESPUESTA' : b.online === false ? 'SIN CONEXIÓN' : b.on ? 'PRENDIDO' : 'APAGADO'}
                 </span>
               </div>
               {b.climateRole && b.rule && (
@@ -74,7 +76,11 @@ export const AmbientDevicesCard: React.FC<AmbientDevicesCardProps> = ({ devices,
                   {b.rule.mode !== 'follow' && b.rule.mode !== 'always' ? `: ${describeClimateRule(b.climateRole, b.rule)}` : ''}
                 </p>
               )}
-              {note ? (
+              {b.stale ? (
+                <p className="ambient-device-down text-xs text-ink-muted">
+                  <b className="text-error">{b.readAt ? `No responde desde ${dayTimeText(b.readAt, now)}.` : 'No responde.'}</b> {whileDown(b, now)}
+                </p>
+              ) : note ? (
                 <p className="ambient-device-manual text-xs font-bold text-brand">{note}</p>
               ) : (
                 b.lastReason && <p className="text-xs text-ink-subtle">Ahora: {b.lastReason}</p>

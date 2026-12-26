@@ -63,7 +63,8 @@ export function createMockTuya(o: { now?: () => number; withSensors?: boolean; t
   const timers: Record<string, MockCategory[]> = {
     mockstrip01: [{ category: { category: 'category_switch_1' }, groups: [daily('g1on', '07:00', 'switch_1', true), daily('g1off', '20:00', 'switch_1', false)] }],
   };
-  const state = { tokens: {} as Record<string, boolean>, calls: [] as any[], offline: false };
+  /** down: la nube contesta ese error a todo (por ejemplo, la prueba de IoT Core vencida). */
+  const state = { tokens: {} as Record<string, boolean>, calls: [] as any[], offline: false, down: null as { code: number; msg: string } | null };
   const ok = (result: unknown) => ({ success: true, result, t: now() });
   const fail = (code: number, msg: string) => ({ success: false, code, msg, t: now() });
   const ran = new Set<string>();
@@ -109,6 +110,7 @@ export function createMockTuya(o: { now?: () => number; withSensors?: boolean; t
     const token = headers.access_token || '';
     const expected = tuyaSign({ clientId: MOCK_TUYA_ID, secret: MOCK_TUYA_SECRET, accessToken: token, t: headers.t, nonce: headers.nonce, method, url, body: body || '' });
     if (expected !== headers.sign) return respond(fail(1004, 'sign invalid'));
+    if (state.down) return respond(fail(state.down.code, state.down.msg));
     if (u.pathname === '/v1.0/token' || u.pathname.startsWith('/v1.0/token/')) {
       const tk = 'tk' + Math.random().toString(36).slice(2, 12);
       state.tokens[tk] = true;

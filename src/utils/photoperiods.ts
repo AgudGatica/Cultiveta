@@ -83,8 +83,9 @@ export const VEG_PRESETS = STANDARD_PRESETS.filter((p) => p.phase === 'veg');
 /** Cuadro "Floración": 12/12 y 13/11. */
 export const FLOWER_PRESETS = STANDARD_PRESETS.filter((p) => p.phase === 'flower');
 
-/** Horas de oscuridad: las guardadas; si no hay, las que completan 24 h. */
+/** Horas de oscuridad: las guardadas; si no hay, las que completan 24 h. Con 0 horas de luz, todo el día. */
 export function darkHoursFor(light: number, dark?: number | null): number {
+  if (light === 0) return 24;
   if (typeof dark === 'number' && Number.isFinite(dark) && dark >= 0) return dark;
   return Math.max(0, 24 - (Number.isFinite(light) ? light : 0));
 }
@@ -93,6 +94,9 @@ export function findPhotoperiodPreset(light: number, dark?: number | null): Phot
   const d = darkHoursFor(light, dark);
   return PHOTOPERIOD_PRESETS.find((p) => p.light === light && p.dark === d) || null;
 }
+
+/** ¿Es uno de los ciclos de floración que se pueden elegir (12/12, 13/11, 13/13 o 14/14)? */
+export const isFlowerCycle = (light: number, dark?: number | null): boolean => findPhotoperiodPreset(light, dark)?.phase === 'flower';
 
 export interface PhotoperiodDescription {
   light: number;

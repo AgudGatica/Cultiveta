@@ -30,7 +30,7 @@ export const ManualPowerButton: React.FC<ManualPowerButtonProps> = ({ binding, f
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const on = binding.on === true;
-  const offline = binding.online === false;
+  const offline = binding.online === false || !!binding.stale;
   const toggle = async () => {
     setBusy(true);
     setError(null);

@@ -29,10 +29,10 @@ import { EwelinkCloud, EWELINK_REGIONS, type EwelinkConfig } from './ewelinkClie
 import { createMockEwelink, MOCK_EWELINK_APP, MOCK_EWELINK_CODE, type MockEwelink } from './ewelinkMock';
 import { ShellyCloud, cleanShellyServer, isShellyAuthKey, isShellyDeviceId } from './shellyClient';
 import { createMockShelly, MOCK_SHELLY, type MockShelly } from './shellyMock';
-import { clearSchedule, dailyPlan, syncLoops, syncSchedule, SCHEDULE_CATEGORY, type LightItem, type ScheduleState } from './lightSchedule';
+import { clearSchedule, dailyPlan, isPending, syncLoops, syncSchedule, SCHEDULE_CATEGORY, type LightItem, type ScheduleState } from './lightSchedule';
 import { isValidTimeZone, zonedClock, zonedDateKey, zonedParts, zonedToMs } from './tz';
-import { LATE_MS, scheduledWaterings, wetDryStep, type WetDryState } from './autoIrrigation';
-import { DAY_MS, HOUR_MS, lightState } from '../../utils/lightCycle';
+import { LATE_MS, NIGHT_WAIT, scheduledWaterings, wetDryStep, type WetDryState } from './autoIrrigation';
+import { DAY_MS, HOUR_MS, hasChanges, lightState } from '../../utils/lightCycle';
 import {
   checkWaterOrder,
   defaultClimateRule,
@@ -264,6 +264,9 @@ export function userIdFromEwelinkState(state: string): string | null {
 }
 /** "countdown_N" del toma "switch_N". */
 const countdownOf = (code: string) => code.replace(/^switch/, 'countdown');
+/** Por qué no riega un riego atado a la luz (o que solo riega de día). */
+const NO_LIGHT_TIME = 'falta la hora de encendido de la luz del cultivo';
+const LIGHT_ALWAYS_OFF = 'la luz está en 0 horas: no riega';
 
 export interface EwelinkApp {
   appId: string;
@@ -275,13 +278,17 @@ function blank(userId: string, now: number): DeviceIntegration {
   return { userId, tuya: null, ewelink: null, shelly: null, oauth: null, bindings: [], paused: [], schedules: {}, cache: {}, lastCommand: {}, watering: {}, irrigation: {}, lastError: null, updatedAt: now };
 }
 
+/** Un número de verdad: un dato vacío o que falta no es 0 (0 horas de luz deja la luz siempre apagada). */
+const realNumber = (v: unknown): number => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '') ? Number(v) : NaN);
+
+/** El horario que manda la app. 0 horas de luz vale: siempre apagada (cosecha, secado y curado). */
 export function validateSchedule(s: any): LightScheduleSnapshot | null {
   if (!s || typeof s !== 'object') return null;
-  const lightHours = Number(s.lightHours);
-  const darkHours = Number(s.darkHours);
-  const anchorMs = Number(s.anchorMs);
+  const lightHours = realNumber(s.lightHours);
+  const darkHours = realNumber(s.darkHours);
+  const anchorMs = realNumber(s.anchorMs);
   const timeZone = String(s.timeZone || '');
-  if (!(lightHours > 0 && lightHours <= 48) || !(darkHours >= 0 && darkHours <= 48) || !(lightHours + darkHours >= 1) || !Number.isFinite(anchorMs) || !isValidTimeZone(timeZone)) {
+  if (!(lightHours >= 0 && lightHours <= 48) || !(darkHours >= 0 && darkHours <= 48) || !(lightHours + darkHours >= 1) || !Number.isFinite(anchorMs) || !isValidTimeZone(timeZone)) {
     throw new DeviceError('Horario de luz inválido.');
   }
   return { lightHours, darkHours, anchorMs, timeZone };
@@ -704,12 +711,19 @@ export class DeviceService {
     return (await this.devicesWithErrors(userId)).devices;
   }
 
-  /** Los equipos de todas las marcas conectadas; si una marca falla, las otras se ven igual. */
+  /**
+   * Los equipos de todas las marcas conectadas. Si una marca falla (o todas), las otras se ven igual y va el
+   * error de cada una, con la última vez que se pudo leer algún equipo suyo.
+   */
   async devicesWithErrors(userId: string) {
     const integ = await this.load(userId);
     const c = this.client(userId, integ);
-    const list = await c.listDevices();
+    const list = await c.listDevices().catch((e) => {
+      if (!Object.keys(c.lastErrors).length) throw e;
+      return [] as any[];
+    });
     const errors = Object.fromEntries(Object.entries(c.lastErrors).map(([v, m]) => [v, `${VENDOR_APP[v as Vendor]}: ${m}`]));
+    const lastReadAt = Object.fromEntries(Object.keys(errors).map((v) => [v, Math.max(0, ...Object.entries(integ.cache).filter(([id]) => vendorOf(id) === v).map(([, e]) => e.at)) || null]));
     const out = [];
     for (const d of list) {
       const spec = await this.spec(c, d.id);
@@ -733,7 +747,7 @@ export class DeviceService {
       });
     }
     await this.persist(integ);
-    return { devices: out, errors };
+    return { devices: out, errors, lastReadAt };
   }
 
   async bind(
@@ -989,13 +1003,17 @@ export class DeviceService {
     const st = (integ.irrigation![b.id] ||= { lastCheck: t, wetdry: null, last: null, note: null });
     const running = integ.watering?.[b.id];
     const busy = !!running && t < running.endsAt + 30_000;
+    const light = this.irrigationLight(integ, b);
+    const alwaysOff = !!light && !(light.lightHours > 0);
     let due: { seconds: number; reason: string } | null = null;
     if (auto.mode === 'scheduled') {
       const from = Math.max(st.lastCheck ?? t, t - LATE_MS); // si el servidor estuvo caído, no riega atrasado
-      const list = scheduledWaterings(auto, this.irrigationLight(integ, b), from, t + 1);
+      const list = scheduledWaterings(auto, light, from, t + 1);
       st.lastCheck = t + 1;
       if (!list.length) {
-        if (auto.scheduled.when === 'light' && !this.irrigationLight(integ, b)) st.note = 'falta la hora de encendido de la luz del cultivo';
+        const why = auto.scheduled.when !== 'light' ? null : !light ? NO_LIGHT_TIME : alwaysOff ? LIGHT_ALWAYS_OFF : null;
+        // el motivo se va solo cuando la luz vuelve a tener horario
+        if (why || st.note === NO_LIGHT_TIME || st.note === LIGHT_ALWAYS_OFF) st.note = why;
         return;
       }
       if (busy) {
@@ -1008,13 +1026,12 @@ export class DeviceService {
       const soil = integ.bindings.find((x) => x.cultivationId === b.cultivationId && x.role === 'sensor_soil');
       const entry = soil ? integ.cache[soil.deviceId] : null;
       const moisture = entry && entry.online !== false && t - entry.at <= SENSOR_STALE_MS ? entry.sensors?.soil ?? null : null;
-      const light = this.irrigationLight(integ, b);
       const s = light ? lightState({ lightHours: light.lightHours, darkHours: light.darkHours }, light.anchorMs, t) : null;
       const isNight = !!s && (!s.started || !s.on);
       const prev = st.wetdry;
       const r = wetDryStep(prev, moisture, isNight, t, auto.wetdry, auto.timeZone);
       st.wetdry = r.state;
-      st.note = r.action === 'shot' ? null : soil ? r.reason : 'falta una sonda de sustrato en el cultivo';
+      st.note = r.action === 'shot' ? null : !soil ? 'falta una sonda de sustrato en el cultivo' : alwaysOff && r.reason === NIGHT_WAIT ? LIGHT_ALWAYS_OFF : r.reason;
       if (r.action !== 'shot') return;
       due = { seconds: r.seconds!, reason: r.reason };
       try {
@@ -1188,7 +1205,8 @@ export class DeviceService {
       if (kind === 'loops') integ.schedules[deviceId] = await syncLoops(c, deviceId, items, prev, t, force);
       else if (kind === 'toggle') {
         // Shelly: la nube no guarda horarios; cada cambio lo deja programado la revisión (switchCommands)
-        integ.schedules[deviceId] = { mode: items.length ? 'server' : 'none', sig: 'server', until: null, span: 0, count: items.length, codes: items.map((it) => it.code), groups: [], daily: dailyPlan(items) || undefined, at: t, error: null };
+        const moving = items.filter(hasChanges);
+        integ.schedules[deviceId] = { mode: moving.length ? 'server' : 'none', sig: 'server', until: null, span: 0, count: moving.length, codes: moving.map((it) => it.code), groups: [], daily: dailyPlan(moving) || undefined, at: t, error: null };
       } else integ.schedules[deviceId] = await syncSchedule(c, deviceId, items, prev, t, force);
     } catch (e: any) {
       integ.schedules[deviceId] = { ...(prev || { mode: 'none', sig: 'none', until: null, span: 0, count: 0, codes: [], groups: [] }), at: this.now(), error: e?.message || 'Error' } as ScheduleState;
@@ -1261,14 +1279,17 @@ export class DeviceService {
     const c = this.client(userId, integ);
     const t = this.now();
     const out = [];
+    const failed = new Map<string, string>(); // lo que no se pudo leer en esta vuelta: no se vuelve a pedir por cada toma
     for (const b of integ.bindings) {
-      let entry: CacheEntry | null = null;
-      try {
-        entry = live ? await this.poll(c, integ, b.deviceId) : integ.cache[b.deviceId] || null;
-      } catch {
-        entry = integ.cache[b.deviceId] || null;
+      if (live && !failed.has(b.deviceId)) {
+        await this.poll(c, integ, b.deviceId).catch((e: any) => failed.set(b.deviceId, e?.message || 'No responde.'));
       }
+      const entry: CacheEntry | null = integ.cache[b.deviceId] || null;
       const sched = integ.schedules[b.deviceId];
+      // hace más de media hora que no se puede leer: lo de abajo es viejo y no dice cómo está ahora. Sin el turno no
+      // se probó recién: vale si la última revisión también falló
+      const unread = live ? failed.has(b.deviceId) : !!entry && !!(integ.lastError || sched?.error);
+      const stale = unread && (!entry || t - entry.at > SENSOR_STALE_MS);
       const w = integ.watering[b.id];
       const manual = this.manualOf(b, t);
       out.push({
@@ -1279,7 +1300,15 @@ export class DeviceService {
         on: MANAGED.includes(b.role) && entry ? entry.status[b.code] === true : null,
         sensors: b.role === 'sensor_th' || b.role === 'sensor_soil' ? entry?.sensors ?? null : null,
         readAt: entry?.at ?? null,
-        loaded: (b.role === 'light' || b.role === 'climate') && sched && sched.codes.includes(b.code) ? { mode: sched.mode, until: sched.until, daily: sched.daily?.find((p) => p.code === b.code) || null, error: sched.error } : null,
+        stale,
+        readError: stale ? failed.get(b.deviceId) || sched?.error || null : null,
+        loaded: !this.hasTimer(b) || !sched
+          ? null
+          : sched.codes.includes(b.code)
+            ? { mode: sched.mode, until: sched.until, daily: sched.daily?.find((p) => p.code === b.code) || null, error: sched.error, pending: isPending(this.itemOf(integ, b), b.code, sched) }
+            : sched.error
+              ? { mode: 'none' as const, until: null, daily: null, error: sched.error, pending: isPending(this.itemOf(integ, b), b.code, sched) }
+              : null,
         watering: b.role === 'pump' && w ? { ...w, active: t < w.endsAt } : null,
         irrigation: b.role === 'pump' && integ.irrigation?.[b.id] ? { last: integ.irrigation[b.id].last, note: integ.irrigation[b.id].note } : null,
       });
@@ -1361,11 +1390,12 @@ export class DeviceService {
           if (!d) continue;
           b.lastReason = d.reason;
           if (entry.status[b.code] === d.value) {
-            // Shelly: además tiene que estar por darse vuelta en el próximo cambio (±2 min); a mano, no
-            const next = toggle && !this.manualOf(b, t) ? this.nextChangeOf(integ, b, t) : null;
-            if (next == null) continue;
+            // Shelly con horario: además tiene que estar por darse vuelta en el próximo cambio (±2 min); a mano, no
+            if (!toggle || !this.hasTimer(b) || this.manualOf(b, t)) continue;
+            const next = this.nextChangeOf(integ, b, t);
             const left = Number(entry.status[countdownOf(b.code)] || 0) - (t - entry.at) / 1000;
-            if (Math.abs(left - (next - t) / 1000) <= 120) continue;
+            // sin próximo cambio (0 horas de luz), lo que hubiera quedado programado de antes se saca
+            if (next == null ? left <= 0 : Math.abs(left - (next - t) / 1000) <= 120) continue;
           } else {
             const last = integ.lastCommand[b.id];
             if (last && last.value === d.value && t - last.at < GRACE_MS) continue;
@@ -1374,6 +1404,7 @@ export class DeviceService {
           await c.sendCommands(deviceId, cmds);
           const cd = cmds.find((x) => x.code !== b.code);
           if (cd) entry.status[cd.code] = cd.value;
+          else if (toggle) entry.status[countdownOf(b.code)] = 0;
           integ.lastCommand[b.id] = { at: t, value: d.value };
           entry.status[b.code] = d.value;
           fixes++;

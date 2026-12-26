@@ -23,7 +23,7 @@ export interface DueWatering {
 /** Un riego programado que pasó hace más que esto ya no se hace (el servidor estuvo caído): mejor tarde que nunca, no. */
 export const LATE_MS = 10 * MIN_MS;
 
-/** Riegos del modo programado que caen en [from, to). Sin horario de luz, los atados a la luz no riegan. */
+/** Riegos del modo programado que caen en [from, to). Sin horario de luz, o con 0 horas de luz, los atados a la luz no riegan. */
 export function scheduledWaterings(auto: AutoIrrigation, light: IrrigationLight | null, from: number, to: number): DueWatering[] {
   const s = auto.scheduled;
   const step = s.shotS * 1000 + s.pauseMin * MIN_MS;
@@ -32,7 +32,7 @@ export function scheduledWaterings(auto: AutoIrrigation, light: IrrigationLight 
   const hi = to + DAY_MS;
   const triggers = new Set<number>();
   if (s.when === 'light') {
-    if (!light) return [];
+    if (!light || !(light.lightHours > 0)) return [];
     const total = (light.lightHours + light.darkHours) * HOUR_MS;
     if (!(total >= HOUR_MS)) return []; // un ciclo menor a una hora es un dato roto: no se calcula
     const onMs = light.lightHours * HOUR_MS;
@@ -66,6 +66,9 @@ export interface WetDryState {
   day: string | null;
 }
 
+/** Por qué no riega de noche en el modo por humedad. */
+export const NIGHT_WAIT = 'de noche espera a que prenda la luz (secarse de noche es parte del ciclo)';
+
 /** Un paso del modo por humedad: riega al llegar a "seco" y sigue, con pausas, hasta "húmedo". De noche no. */
 export function wetDryStep(
   state: WetDryState | null | undefined,
@@ -88,7 +91,7 @@ export function wetDryStep(
   }
   if (!st.filling && moisture <= w.dry) st.filling = true;
   if (!st.filling) return { action: 'none', reason: `sustrato en ${Math.round(moisture)} %: todavía no está seco`, state: st };
-  if (isNight) return { action: 'none', reason: 'de noche espera a que prenda la luz (secarse de noche es parte del ciclo)', state: st };
+  if (isNight) return { action: 'none', reason: NIGHT_WAIT, state: st };
   if (st.shotsToday >= w.maxShots) return { action: 'none', reason: `ya regó ${w.maxShots} veces hoy`, state: st };
   if (st.lastShotAt != null && now - st.lastShotAt < w.pauseMin * MIN_MS) return { action: 'wait', reason: 'pausa entre riegos', state: st };
   st.shotsToday += 1;

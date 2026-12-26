@@ -68,8 +68,9 @@ export const PhotoperiodPresetPicker: React.FC<PhotoperiodPresetPickerProps> = (
   const supercyclesEnabled = canUseSupercycles(hasSmartPlug);
   const isCustom = currentLight !== null && !findPhotoperiodPreset(currentLight, currentDark);
 
-  const chip = (p: PhotoperiodPreset, disabled = false) => {
+  const chip = (p: PhotoperiodPreset, locked = false) => {
     const active = currentLight === p.light && currentDark === p.dark;
+    const disabled = locked && !active; // el que ya está puesto no se muestra bloqueado
     const Icon = p.phase === 'veg' ? Sun : Moon;
     return (
       <button
@@ -147,7 +148,9 @@ export const PhotoperiodPresetPicker: React.FC<PhotoperiodPresetPickerProps> = (
 
       {isCustom && (
         <p className="text-xs font-semibold text-warn-ink">
-          Este cultivo tiene {currentLight}/{currentDark}, que no está entre las opciones. Elegí una para cambiarlo.
+          {currentLight === 0
+            ? 'Con 0 horas la luz queda siempre apagada. Para que vuelva a prender, elegí una opción.'
+            : `Este cultivo tiene ${currentLight}/${currentDark}, que no está entre las opciones. Elegí una para cambiarlo.`}
         </p>
       )}
     </div>

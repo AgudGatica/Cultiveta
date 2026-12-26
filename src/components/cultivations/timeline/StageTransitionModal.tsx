@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   X,
   Calendar,
@@ -21,13 +21,16 @@ import {
   getStageIcon,
   getLocalTodayDateOnly,
   isFloweringStage,
-  isPreFloweringStage,
   computeStageTransition,
+  flowerLightToKeep,
+  stageLightHours,
 } from '../../../utils/growthStageUtils';
+import { cycleFromLighting, cycleText, sameCycle, supercycleNote, type LightCycle } from '../../../utils/lightCycle';
 import { indoorService, useIndoors } from '../../../services/indoorService';
 import { PhotoperiodPresetPicker } from '../PhotoperiodPresetPicker';
 import { useDevicesOverview, lightBindingFor } from '../../../services/devicesService';
 import { darkHoursFor, describePhotoperiod } from '../../../utils/photoperiods';
+import { LightOffNote } from './LightOffNote';
 
 interface StageTransitionModalProps {
   isOpen: boolean;
@@ -51,9 +54,13 @@ export const StageTransitionModal: React.FC<StageTransitionModalProps> = ({
   const todayStr = getLocalTodayDateOnly();
   // Superciclos: solo si la luz de este cultivo está en un enchufe inteligente (cada encendido se corre)
   const devicesOverview = useDevicesOverview();
-  const hasSmartPlug = !!(lightBindingFor(devicesOverview, cultivation.id) || (cultivation.indoorId && lightBindingFor(devicesOverview, cultivation.indoorId)));
+  const plug = lightBindingFor(devicesOverview, cultivation.id) || (cultivation.indoorId ? lightBindingFor(devicesOverview, cultivation.indoorId) : null);
+  const hasSmartPlug = !!plug;
   // en un ambiente interior la luz es compartida: el fotoperiodo nuevo vale para todo el ambiente
   const indoor = useIndoors().find((i) => i.id === cultivation.indoorId && i.environment !== 'exterior') || null;
+  // 0 horas (cosecha, secado, curado) apaga la luz de todo el ambiente: si ahí siguen creciendo otras plantas, no se
+  // toca salvo que se marque
+  const growing = useMemo(() => indoorService.growingWith(cultivation, userId), [isOpen, indoor?.id, cultivation, userId]);
 
   const determineDefaultStage = (): string => {
     if (initialSelectedStage?.name) return initialSelectedStage.name;
@@ -66,33 +73,15 @@ export const StageTransitionModal: React.FC<StageTransitionModalProps> = ({
     return cultivation.currentStage || stages[0]?.name || 'Vegetativo';
   };
 
-  const getDefaultHoursForStage = (stageName: string): number => {
-    if (isFloweringStage(stageName) || isPreFloweringStage(stageName)) {
-      return 12;
-    }
-
-    const match = stages.find((s) => s.name.toLowerCase().trim() === stageName.toLowerCase().trim());
-    if (match && match.photoperiodHoursLight !== undefined) {
-      return match.photoperiodHoursLight;
-    }
-
-    if (
-      stageName.toLowerCase().includes('veg') ||
-      stageName.toLowerCase().includes('plánt') ||
-      stageName.toLowerCase().includes('germin')
-    ) {
-      return 18;
-    }
-
-    return cultivation.lighting?.photoperiodHoursLight || 18;
-  };
+  const hoursForStage = (stageName: string): LightCycle => stageLightHours(stageName, stages, cultivation.lighting);
 
   const [selectedStageName, setSelectedStageName] = useState<string>(determineDefaultStage);
   const [effectiveDate, setEffectiveDate] = useState<string>(todayStr);
-  const [updatePhotoperiod, setUpdatePhotoperiod] = useState<boolean>(true);
-  const [customLightHours, setCustomLightHours] = useState<number>(() => {
-    return getDefaultHoursForStage(determineDefaultStage());
-  });
+  /** Lo que se marcó a mano en "Actualizar temporizador" (null = lo que corresponde a la etapa). */
+  const [syncChoice, setSyncChoice] = useState<boolean | null>(null);
+  const [hours, setHours] = useState<LightCycle>(() => hoursForStage(determineDefaultStage()));
+  const { lightHours: customLightHours, darkHours } = hours;
+  const updatePhotoperiod = syncChoice ?? (customLightHours > 0 || growing.length === 0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -100,9 +89,9 @@ export const StageTransitionModal: React.FC<StageTransitionModalProps> = ({
     if (isOpen) {
       const stageName = initialSelectedStage?.name || determineDefaultStage();
       setSelectedStageName(stageName);
-      setCustomLightHours(getDefaultHoursForStage(stageName));
+      setHours(hoursForStage(stageName));
       setEffectiveDate(getLocalTodayDateOnly());
-      setUpdatePhotoperiod(true);
+      setSyncChoice(null);
       setError(null);
     }
   }, [isOpen, initialSelectedStage]);
@@ -122,11 +111,16 @@ export const StageTransitionModal: React.FC<StageTransitionModalProps> = ({
 
   const handleStageSelect = (stageName: string) => {
     setSelectedStageName(stageName);
-    setCustomLightHours(getDefaultHoursForStage(stageName));
+    setHours(hoursForStage(stageName));
+    setSyncChoice((c) => (c === false ? c : null)); // marcado a mano vale solo para la etapa que se estaba viendo
   };
 
-  const darkHours = darkHoursFor(customLightHours);
   const photoperiod = describePhotoperiod(customLightHours, darkHours);
+  // la luz ya corre un ciclo de floración (12/12, 13/11, 13/13…): al florecer se deja
+  const flowerLight = flowerLightToKeep(selectedStageName, cultivation.lighting);
+  const suggested = cycleText(hoursForStage(selectedStageName));
+  const sameLight = cultivation.lighting?.photoperiodHoursLight != null && sameCycle(hours, cycleFromLighting(cultivation.lighting));
+  const startNote = updatePhotoperiod ? supercycleNote(cultivation.lighting, customLightHours, darkHours, Date.now()) : '';
 
   const handleConfirmTransition = async () => {
     try {
@@ -141,6 +135,7 @@ export const StageTransitionModal: React.FC<StageTransitionModalProps> = ({
         {
           updatePhotoperiod,
           customLightHours,
+          customDarkHours: darkHours,
         }
       );
 
@@ -295,18 +290,24 @@ export const StageTransitionModal: React.FC<StageTransitionModalProps> = ({
                       <span>Horas de luz</span>
                       {isFloweringStage(selectedStageName) ? (
                         <span className="px-2 py-0.5 rounded-full bg-warn-bg text-warn-ink text-[11px] font-black uppercase tracking-wider">
-                          Floración (12/12 sugerido)
+                          Floración ({suggested} {flowerLight ? 'ahora' : 'sugerido'})
                         </span>
                       ) : (
                         <span className="px-2 py-0.5 rounded-full bg-line text-ink text-[11px] font-black uppercase tracking-wider">
-                          Vegetativo
+                          {customLightHours === 0 ? 'Sin luz' : 'Vegetativo'}
                         </span>
                       )}
                     </h4>
                     <p className="text-xs text-warn-ink font-medium">
                       {isFloweringStage(selectedStageName)
-                        ? 'Al pasar a floración se ajusta a 12/12 por defecto. También podés elegir 13/11: floración con una hora más de luz para sumar peso en las flores.'
-                        : 'Ajustá las horas de luz y oscuridad para esta fase del cultivo.'}
+                        ? flowerLight
+                          ? `La luz ya está en ${suggested}, un ciclo de floración: se deja así. Si querés otras horas, elegilas acá.`
+                          : suggested !== '12/12'
+                            ? `Al pasar a floración se ajusta a ${suggested}, como lo dejaste en «Definir etapas».`
+                            : 'Al pasar a floración se ajusta a 12/12 por defecto. También podés elegir 13/11: floración con una hora más de luz para sumar peso en las flores.'
+                        : customLightHours === 0
+                          ? 'En esta etapa va a oscuras: no lleva luz.'
+                          : 'Ajustá las horas de luz y oscuridad para esta fase del cultivo.'}
                     </p>
                   </div>
                 </div>
@@ -316,7 +317,7 @@ export const StageTransitionModal: React.FC<StageTransitionModalProps> = ({
                     id="sync-photoperiod-checkbox"
                     type="checkbox"
                     checked={updatePhotoperiod}
-                    onChange={(e) => setUpdatePhotoperiod(e.target.checked)}
+                    onChange={(e) => setSyncChoice(e.target.checked)}
                     className="w-4 h-4 rounded text-ok-ink border-warn-line focus:ring-ok cursor-pointer"
                   />
                   <label
@@ -328,11 +329,13 @@ export const StageTransitionModal: React.FC<StageTransitionModalProps> = ({
                 </div>
               </div>
 
-              {updatePhotoperiod && indoor && (
+              {customLightHours === 0 ? (
+                <LightOffNote ambientName={indoor?.name} growing={growing} applies={updatePhotoperiod} plug={plug} />
+              ) : updatePhotoperiod && indoor && !sameLight ? (
                 <p id="stage-indoor-light-note" className="text-xs font-bold text-warn-ink bg-white/70 border border-warn-line rounded-xl px-3 py-2">
                   La luz es la del ambiente {indoor.name}: el fotoperiodo nuevo vale para todas sus plantas.
                 </p>
-              )}
+              ) : null}
 
               {updatePhotoperiod && (
                 <div className="space-y-3 pt-2.5 border-t border-warn-line">
@@ -369,8 +372,13 @@ export const StageTransitionModal: React.FC<StageTransitionModalProps> = ({
                       hasSmartPlug={hasSmartPlug}
                       light={customLightHours}
                       dark={darkHours}
-                      onSelect={(light) => setCustomLightHours(light)}
+                      onSelect={(lightHours, dark) => setHours({ lightHours, darkHours: dark })}
                     />
+                    {startNote && (
+                      <p id="stage-supercycle-note" className="text-xs text-warn-ink">
+                        {startNote}
+                      </p>
+                    )}
                   </div>
 
                   {/* 24-Hour Visual Day/Night Gauge */}

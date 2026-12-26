@@ -18,6 +18,7 @@ import {
 import { Cultivation, CultivationGrowthStage, Genetics } from '../../../types';
 import {
   getStagesForCultivation,
+  stageHoursNow,
   getNextStage,
   calculateTimelineMetrics,
   getStageIcon,
@@ -26,7 +27,7 @@ import {
   addDays,
 } from '../../../utils/growthStageUtils';
 import { StageConfigModal } from './StageConfigModal';
-import { darkHoursFor } from '../../../utils/photoperiods';
+import { cycleText } from '../../../utils/lightCycle';
 import { StageTransitionModal } from './StageTransitionModal';
 import { cultivationService } from '../../../services/cultivationService';
 import { dec } from '../../../utils/formatNumber';
@@ -52,6 +53,7 @@ export const CultivationTimelineView: React.FC<CultivationTimelineViewProps> = (
 
   const stages = getStagesForCultivation(cultivation);
   const metrics = calculateTimelineMetrics(cultivation, stages, geneticsList);
+  const activeHours = metrics.activeStage ? stageHoursNow(metrics.activeStage, cultivation) : null;
   const nextStage = getNextStage(cultivation, stages);
   const schedule = buildCultivationStageSchedule(cultivation, geneticsList);
 
@@ -210,13 +212,12 @@ export const CultivationTimelineView: React.FC<CultivationTimelineViewProps> = (
                 <span>
                   Progreso de etapa: <strong>{metrics.activeStageProgressPct}%</strong>
                 </span>
-                {metrics.activeStage.photoperiodHoursLight !== undefined && (
+                {activeHours && (
                   <>
                     <span>·</span>
-                    <span className="flex items-center gap-1 font-semibold text-warn-ink">
+                    <span id="timeline-active-light" className="flex items-center gap-1 font-semibold text-warn-ink">
                       <Sun className="w-3.5 h-3.5 text-warn-ink" />
-                      {metrics.activeStage.photoperiodHoursLight}/
-                      {24 - metrics.activeStage.photoperiodHoursLight}h luz
+                      {cycleText(activeHours)}h luz
                     </span>
                   </>
                 )}
@@ -311,9 +312,7 @@ export const CultivationTimelineView: React.FC<CultivationTimelineViewProps> = (
 
                     <span className="text-[11px] text-ink-muted font-medium block">
                       {st.expectedDurationDays}d
-                      {st.photoperiodHoursLight !== undefined && (
-                        <span> · {st.photoperiodHoursLight}h</span>
-                      )}
+                      {stageHoursNow(st, cultivation) && <span> · {stageHoursNow(st, cultivation)!.lightHours}h</span>}
                     </span>
 
                     {schedItem && (
@@ -358,6 +357,7 @@ export const CultivationTimelineView: React.FC<CultivationTimelineViewProps> = (
             const isActive = schedItem ? schedItem.status === 'active' : st.name === cultivation.currentStage;
             const isCompleted = schedItem ? schedItem.status === 'completed' : (st.isCompleted || index < metrics.activeStageIndex);
             const icon = getStageIcon(st.name);
+            const hours = stageHoursNow(st, cultivation);
 
             // Reconciled calendar date presentation
             let dateDisplay = '—';
@@ -473,11 +473,11 @@ export const CultivationTimelineView: React.FC<CultivationTimelineViewProps> = (
 
                   {/* Metadata Chips: Photoperiod, Temp, HR */}
                   <div className="flex flex-wrap items-center gap-2 pt-1">
-                    {st.photoperiodHoursLight !== undefined && (
+                    {hours && (
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-warn-bg border border-warn-line text-warn-ink text-xs font-semibold">
                         <Sun className="w-3.5 h-3.5 text-warn-ink" />
                         <span>
-                          {st.photoperiodHoursLight}/{darkHoursFor(st.photoperiodHoursLight, st.photoperiodHoursDark)}h
+                          {cycleText(hours)}h
                         </span>
                       </span>
                     )}

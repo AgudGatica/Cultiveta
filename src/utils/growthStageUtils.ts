@@ -7,6 +7,8 @@ import {
   PhotoperiodType,
   StageDateKnowledge,
 } from '../types';
+import { cycleFromLighting, withLightHours, type LightCycle } from './lightCycle';
+import { darkHoursFor, isFlowerCycle } from './photoperiods';
 
 export interface StagePreset {
   id: string;
@@ -458,6 +460,43 @@ export function normalizeCultivationStages<T extends Cultivation>(c: T): T {
   return out;
 }
 
+export const sameStage = (a?: string | null, b?: string | null): boolean => (a || '').toLowerCase().trim() === (b || '').toLowerCase().trim();
+
+/**
+ * La luz que se deja como está al pasar a floración: si ya corre un ciclo de floración (12/12, 13/11, 13/13 o 14/14) sirve
+ * igual, y en un ambiente la usan también las otras plantas. Si no, null.
+ */
+export function flowerLightToKeep(stageName: string | undefined, lighting: Cultivation['lighting'] | null | undefined): LightCycle | null {
+  if (lighting?.photoperiodHoursLight == null || !isFlowerRelatedStage(stageName)) return null;
+  const cycle = cycleFromLighting(lighting);
+  return isFlowerCycle(cycle.lightHours, cycle.darkHours) ? cycle : null;
+}
+
+/** Las horas anotadas en una etapa (null: ninguna, como en exterior). */
+export const ownStageHours = (stage?: CultivationGrowthStage | null): LightCycle | null => (stage?.photoperiodHoursLight === undefined ? null : cycleFromLighting(stage));
+
+/**
+ * Las horas de luz de una etapa. La actual lleva las de la luz, que pueden no ser las que se anotaron al armar las etapas
+ * (un 13/13 elegido en la tarjeta de la luz). Las que van a oscuras (cosecha, secado, curado) siguen en 0.
+ */
+export function stageHoursNow(stage: CultivationGrowthStage, crop: Pick<Cultivation, 'type' | 'currentStage' | 'lighting'>): LightCycle | null {
+  const own = ownStageHours(stage);
+  if (!own?.lightHours || crop.type === 'Outdoor' || !crop.lighting?.photoperiodHoursLight || !sameStage(stage.name, crop.currentStage)) return own;
+  return cycleFromLighting(crop.lighting);
+}
+
+/** Las horas de luz que se proponen al pasar a una etapa. */
+export function stageLightHours(stageName: string, stages: CultivationGrowthStage[], lighting: Cultivation['lighting'] | null | undefined): LightCycle {
+  const own = ownStageHours(stages.find((s) => sameStage(s.name, stageName)));
+  const flowering = isFloweringStage(stageName) || isPreFloweringStage(stageName);
+  const keep = flowering || own?.lightHours !== 0 ? flowerLightToKeep(stageName, lighting) : null;
+  if (keep) return keep;
+  if (flowering) return own && isFlowerCycle(own.lightHours, own.darkHours) ? own : { lightHours: 12, darkHours: 12 };
+  if (own) return own;
+  if (/veg|plánt|germin/i.test(stageName)) return { lightHours: 18, darkHours: 6 };
+  return cycleFromLighting(lighting);
+}
+
 export interface StageTransitionResult {
   updatedStages: CultivationGrowthStage[];
   updates: Partial<Cultivation>;
@@ -478,6 +517,8 @@ export function computeStageTransition(
   options?: {
     updatePhotoperiod?: boolean;
     customLightHours?: number;
+    /** Horas de oscuridad; si faltan, las que completan 24 h. */
+    customDarkHours?: number;
   }
 ): StageTransitionResult {
   const cultivation = normalizeCultivationStages(rawCultivation);
@@ -534,10 +575,9 @@ export function computeStageTransition(
       actualStartDate: actualStart,
       actualEndDate: actualEnd,
       notes,
-      photoperiodHoursLight:
-        isTarget && options?.updatePhotoperiod && options?.customLightHours !== undefined
-          ? options.customLightHours
-          : st.photoperiodHoursLight,
+      ...(isTarget && options?.updatePhotoperiod && options?.customLightHours !== undefined
+        ? { photoperiodHoursLight: options.customLightHours, photoperiodHoursDark: darkHoursFor(options.customLightHours, options.customDarkHours) }
+        : {}),
     };
   });
 
@@ -557,11 +597,7 @@ export function computeStageTransition(
   }
 
   if (options?.updatePhotoperiod && cultivation.type !== 'Outdoor' && options.customLightHours !== undefined) {
-    updates.lighting = {
-      ...(cultivation.lighting || { type: 'LED Quantum Board', usedWatts: 240 }),
-      photoperiodHoursLight: options.customLightHours,
-      photoperiodHoursDark: Math.max(0, 24 - options.customLightHours),
-    };
+    updates.lighting = withLightHours(cultivation.lighting || { type: 'LED Quantum Board', usedWatts: 240 }, options.customLightHours, options.customDarkHours);
   }
 
   return { updatedStages, updates };

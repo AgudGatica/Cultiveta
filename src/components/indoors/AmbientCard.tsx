@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Leaf, Moon, Sprout, Sun } from 'lucide-react';
+import { Leaf, Moon, Sprout, Sun, WifiOff } from 'lucide-react';
 import type { Cultivation, Indoor } from '../../types';
-import { cycleFromLighting, isDailyCycle, lightAnchor, lightState } from '../../utils/lightCycle';
+import { cycleFromLighting, isAlwaysOff, isDailyCycle, lightAnchor, lightState } from '../../utils/lightCycle';
+import { lightBindingFor, useDevicesOverview } from '../../services/devicesService';
 import { INDOOR_KINDS, ambientCoverImage, indoorGenetics, indoorSizeText, isExteriorAmbient } from '../../utils/indoors';
 
 interface AmbientCardProps {
@@ -22,6 +23,10 @@ export const AmbientCard: React.FC<AmbientCardProps> = ({ ambient, crops, onOpen
   const cycle = cycleFromLighting(ambient.lighting);
   const anchor = exterior ? null : lightAnchor({ lightsOnTime: ambient.lighting?.lightsOnTime, lightsOnDate: isDailyCycle(cycle) ? '' : ambient.lighting?.lightsOnDate }, now);
   const state = anchor != null ? lightState(cycle, anchor, now) : null;
+  const lightOn = !!state?.on;
+  // el enchufe no responde y se quedó con otro horario: no se sabe si está prendida o apagada
+  const plug = lightBindingFor(useDevicesOverview(), ambient.id);
+  const unknown = !exterior && !!plug?.stale && !!plug.loaded?.pending;
   const plants = crops.reduce((n, c) => n + (c.plantCount || 1), 0);
   const genetics = indoorGenetics(crops).map((g) => g.name);
   const size = indoorSizeText(ambient);
@@ -50,14 +55,19 @@ export const AmbientCard: React.FC<AmbientCardProps> = ({ ambient, crops, onOpen
             <Sun className="w-3 h-3" aria-hidden="true" />
             LUZ NATURAL
           </span>
-        ) : state?.started ? (
+        ) : unknown ? (
+          <span className="ambient-light-pill absolute right-3 bottom-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black tracking-wider bg-white border border-coral/40 text-error">
+            <WifiOff className="w-3 h-3" aria-hidden="true" />
+            LUZ SIN RESPUESTA
+          </span>
+        ) : state?.started || isAlwaysOff(cycle) ? (
           <span
             className={`ambient-light-pill absolute right-3 bottom-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black tracking-wider ${
-              state.on ? 'bg-accent text-ink' : 'bg-brand-deep text-white'
+              lightOn ? 'bg-accent text-ink' : 'bg-brand-deep text-white'
             }`}
           >
-            {state.on ? <Sun className="w-3 h-3" aria-hidden="true" /> : <Moon className="w-3 h-3" aria-hidden="true" />}
-            {state.on ? 'LUZ PRENDIDA' : 'LUZ APAGADA'}
+            {lightOn ? <Sun className="w-3 h-3" aria-hidden="true" /> : <Moon className="w-3 h-3" aria-hidden="true" />}
+            {lightOn ? 'LUZ PRENDIDA' : 'LUZ APAGADA'}
           </span>
         ) : ambient.lighting?.photoperiodHoursLight ? (
           <span className="ambient-light-pill absolute right-3 bottom-3 px-2.5 py-1 rounded-full text-[11px] font-black bg-white/90 text-ink">

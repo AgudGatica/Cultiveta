@@ -14,6 +14,7 @@
  * 7. Botones: elegir 13/11 devuelve 13 de luz y 11 de oscuridad; el elegido queda marcado.
  * 8. Botones: los superciclos se ven bloqueados, con "Experimental" y el aviso del enchufe Wi-Fi.
  * 9. Botones: con enchufe conectado, los superciclos se pueden elegir.
+ * 11. Botones: un superciclo que ya está puesto se ve marcado aunque no haya enchufe.
  */
 
 import './helpers/setupDom';
@@ -155,6 +156,14 @@ async function run() {
     assert(ids('flower') === '12-12,13-11', `floración: ${ids('flower')}`);
     assert(ids('supercycles') === '13-13,14-14', `superciclos: ${ids('supercycles')}`);
     assert(!container.querySelector('#test-11-13') && !container.querySelector('#test-none'), 'sin 11/13 ni "Luz natural" en interior');
+  });
+
+  await check('11. Sin enchufe, un 13/13 que ya está puesto se ve marcado y no bloqueado; el 14/14 sigue bloqueado', async () => {
+    await act(async () => root.render(React.createElement(PhotoperiodPresetPicker, { light: 13, dark: 13, idPrefix: 'test', onSelect: () => {} })));
+    const s26 = container.querySelector('#test-13-13') as HTMLButtonElement;
+    assert(!s26.disabled && s26.getAttribute('aria-pressed') === 'true', 'el 13/13 puesto');
+    assert((container.querySelector('#test-14-14') as HTMLButtonElement).disabled, 'el 14/14 necesita enchufe');
+    assert(container.querySelector('#test-13-11')?.getAttribute('aria-pressed') === 'false', 'no marca el 13/11');
   });
 
   await act(async () => root.unmount());

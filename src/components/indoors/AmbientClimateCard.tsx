@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronDown, CloudSun, LineChart, MapPin, Pencil, Thermometer, Wifi } from 'lucide-react';
 import { MANUAL_READING_TTL_MS, evaluateAmbient, type AmbientPoint, type AmbientTargets, type Level } from '../../utils/ambientEvaluation';
+import { agoText, dayTimeText } from '../../utils/timeText';
 import { AmbientHistory } from './AmbientHistory';
 
 export interface AmbientReading {
@@ -12,7 +13,6 @@ export interface AmbientReading {
   source: 'sensor' | 'manual' | 'auto';
   /** Sensor que midió (si es por sensor). */
   deviceName?: string;
-  offline?: boolean;
 }
 
 interface AmbientClimateCardProps {
@@ -23,6 +23,8 @@ interface AmbientClimateCardProps {
   /** Por qué no se puede anotar a mano (por ejemplo, el ambiente no tiene plantas). */
   manualBlockedReason?: string | null;
   onConnectSensor?: () => void;
+  /** El sensor del ambiente dejó de responder (y desde cuándo, si se sabe): mientras tanto se anota a mano. */
+  sensorDown?: { deviceName: string; since: number | null } | null;
   /** Lecturas del ambiente para el histórico desplegable (sin repetir). */
   history?: AmbientPoint[];
   /**
@@ -34,10 +36,6 @@ interface AmbientClimateCardProps {
   children?: React.ReactNode;
 }
 
-const ago = (ms: number, now: number) => {
-  const min = Math.max(0, Math.round((now - ms) / 60000));
-  return min < 1 ? 'recién' : min < 60 ? `hace ${min} min` : min < 48 * 60 ? `hace ${Math.round(min / 60)} h` : `hace ${Math.round(min / 1440)} días`;
-};
 const LEVEL_TEXT: Record<Level, string> = { baja: 'BAJA', bien: 'BIEN', alta: 'ALTA' };
 /** El clima de exterior llega cada hora: más viejo que esto, algo se atrasó. */
 export const AUTO_READING_TTL_MS = 3 * 60 * 60 * 1000;
@@ -49,7 +47,7 @@ const num = (v: number, d = 1) => (Math.round(v * 10 ** d) / 10 ** d).toString()
  * seco" de la etapa. Con sensor, lo que mide; sin sensor, lo último anotado a mano (sirve 12 horas).
  * En exterior, el clima de la zona que se mide solo cada hora, con el gráfico a la vista.
  */
-export const AmbientClimateCard: React.FC<AmbientClimateCardProps> = ({ reading, targets, onSaveManual, manualBlockedReason = null, onConnectSensor, history = [], outdoor, now = Date.now(), children }) => {
+export const AmbientClimateCard: React.FC<AmbientClimateCardProps> = ({ reading, targets, onSaveManual, manualBlockedReason = null, onConnectSensor, sensorDown = null, history = [], outdoor, now = Date.now(), children }) => {
   const [editing, setEditing] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(Boolean(outdoor));
   const [locating, setLocating] = useState(false);
@@ -57,8 +55,10 @@ export const AmbientClimateCard: React.FC<AmbientClimateCardProps> = ({ reading,
   const [form, setForm] = useState({ t: '', h: '' });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const evalr = reading && !reading.offline ? evaluateAmbient(reading, targets) : null;
-  const stale = reading?.source === 'manual' ? now - reading.at > MANUAL_READING_TTL_MS : reading?.source === 'auto' ? now - reading.at > AUTO_READING_TTL_MS : false;
+  const evalr = reading ? evaluateAmbient(reading, targets) : null;
+  const stale = reading?.source === 'manual' ? now - reading.at > MANUAL_READING_TTL_MS : reading?.source === 'auto' ? now - reading.at > AUTO_READING_TTL_MS : !!sensorDown;
+  // con un sensor que mide no hace falta anotar a mano
+  const bySensor = reading?.source === 'sensor' && !sensorDown;
 
   const useLocation = async () => {
     if (!outdoor?.onUseLocation) return;
@@ -115,6 +115,13 @@ export const AmbientClimateCard: React.FC<AmbientClimateCardProps> = ({ reading,
         )}
       </div>
 
+      {sensorDown && (
+        <p id="ambient-sensor-down" role="status" className="text-xs font-bold text-error">
+          {/^sensor/i.test(sensorDown.deviceName) ? '' : 'El sensor '}
+          {sensorDown.deviceName} no responde{sensorDown.since ? ` desde ${dayTimeText(sensorDown.since, now)}` : ''}.{onSaveManual && !manualBlockedReason ? ' Mientras tanto, anotá a mano lo que marca tu termómetro.' : ''}
+        </p>
+      )}
+
       {reading && evalr ? (
         <>
           <div className="grid grid-cols-3 gap-2 text-center">
@@ -147,20 +154,20 @@ export const AmbientClimateCard: React.FC<AmbientClimateCardProps> = ({ reading,
           <p id="ambient-reading-source" className="text-xs text-ink-subtle flex items-center gap-1">
             {reading.source === 'sensor' ? <Wifi className="w-3 h-3" aria-hidden="true" /> : reading.source === 'auto' ? <CloudSun className="w-3 h-3" aria-hidden="true" /> : <Pencil className="w-3 h-3" aria-hidden="true" />}
             {reading.source === 'sensor'
-              ? `Medido por ${reading.deviceName || 'el sensor'} · ${ago(reading.at, now)}`
+              ? `Medido por ${reading.deviceName || 'el sensor'} · ${agoText(reading.at, now)}`
               : reading.source === 'auto'
-                ? `Clima de tu zona, medido solo cada hora · ${ago(reading.at, now)}`
-                : `Anotado a mano ${ago(reading.at, now)}`}
+                ? `Clima de tu zona, medido solo cada hora · ${agoText(reading.at, now)}`
+                : `Anotado a mano ${agoText(reading.at, now)}`}
           </p>
           {stale && (
             <p className="text-xs text-ink-muted">
-              {reading.source === 'auto' ? 'La medición se atrasó: la próxima llega sola.' : 'Es lo último que anotaste. Para saber cómo está ahora, cargá lo que marca el termómetro.'}
+              {reading.source === 'auto'
+                ? 'La medición se atrasó: la próxima llega sola.'
+                : `Es lo último que ${reading.source === 'sensor' ? 'midió el sensor' : 'anotaste'}. Para saber cómo está ahora, cargá lo que marca el termómetro.`}
             </p>
           )}
         </>
-      ) : reading?.offline ? (
-        <p className="text-xs text-error font-bold">El sensor {reading.deviceName} no responde.</p>
-      ) : outdoor ? (
+      ) : sensorDown ? null : outdoor ? (
         <div id="ambient-auto-empty" className="space-y-2">
           <p className="text-xs text-ink-muted flex gap-1.5">
             <CloudSun className="w-4 h-4 text-brand shrink-0" aria-hidden="true" />
@@ -208,21 +215,21 @@ export const AmbientClimateCard: React.FC<AmbientClimateCardProps> = ({ reading,
         </div>
       ) : (
         <div className="flex flex-wrap gap-2">
-          {onSaveManual && reading?.source !== 'sensor' && (
+          {onSaveManual && !bySensor && (
             <button type="button" id="ambient-manual-open" disabled={!!manualBlockedReason} onClick={() => setEditing(true)} className="cultiveta-btn-primary text-xs disabled:opacity-50">
               <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
               Anotar a mano
             </button>
           )}
-          {onConnectSensor && reading?.source !== 'sensor' && (
-            <button type="button" onClick={onConnectSensor} className="cultiveta-btn-secondary text-xs">
+          {onConnectSensor && !bySensor && (
+            <button type="button" id="ambient-connect-sensor" onClick={onConnectSensor} className="cultiveta-btn-secondary text-xs">
               <Wifi className="w-3.5 h-3.5" aria-hidden="true" />
-              Conectar mi sensor
+              {sensorDown ? 'Ver qué hacer' : 'Conectar mi sensor'}
             </button>
           )}
         </div>
       )}
-      {!outdoor && manualBlockedReason && !editing && reading?.source !== 'sensor' && <p className="text-xs text-ink-subtle">{manualBlockedReason}</p>}
+      {!outdoor && manualBlockedReason && !editing && !bySensor && <p className="text-xs text-ink-subtle">{manualBlockedReason}</p>}
       {children}
       <div className="border-t border-line pt-2">
         <button

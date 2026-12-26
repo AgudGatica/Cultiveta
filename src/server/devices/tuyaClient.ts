@@ -5,6 +5,7 @@
  * Corre solo en el servidor: el secreto nunca llega al navegador.
  */
 import crypto from 'crypto';
+import { TUYA_EXPIRED, isTuyaExpired } from '../../utils/deviceProblems';
 
 type FetchLike = (url: string, init?: any) => Promise<{ status: number; json: () => Promise<any> }>;
 
@@ -47,14 +48,22 @@ export class TuyaError extends Error {
   }
 }
 
-/** Mensajes en castellano para los errores típicos del alta. */
+/**
+ * Mensajes en castellano para los errores típicos del alta y del servicio en la nube (los 28841…, según la
+ * tabla de Tuya: developer.tuya.com/en/docs/iot/error-code).
+ */
 export function tuyaFriendlyError(code: string | number, msg?: string): string {
   const c = String(code);
+  if (c === '28841002' || c === '28841102' || isTuyaExpired(msg)) return TUYA_EXPIRED;
+  if (c === '28841004' || c === '28841104') return 'Se terminó el cupo gratis de pedidos de Tuya. Se renueva solo; si sigue así, mirá tu plan en iot.tuya.com → Cloud → Cloud Services.';
+  if (c === '28841003' || c === '28841103') return 'Tuya tiene un pago pendiente en tu cuenta de iot.tuya.com y no deja leer tus equipos.';
+  if (c === '28841105') return 'A tu proyecto de Tuya le falta el permiso para usar "IoT Core": autorizalo en iot.tuya.com, dentro del proyecto.';
+  if (c === '28841001' || c === '28841101' || c === '28841106') return 'A tu cuenta de iot.tuya.com le falta el servicio gratis "IoT Core": activalo en Cloud → Cloud Services.';
+  if (c.startsWith('28841')) return `Tuya no deja leer tus equipos: revisá "IoT Core" en iot.tuya.com → Cloud → Cloud Services (error ${c}${msg ? `: ${msg}` : ''}).`;
   if (c === '1004') return 'Firma inválida: revisá que el Access Secret esté bien copiado.';
   if (c === '1005' || c === '2009') return 'El Access ID no existe o no coincide con el centro de datos elegido.';
   if (c === '1010' || c === '1011') return 'El token venció; se vuelve a pedir solo.';
   if (c === '1106' || c === '1100') return 'Sin permiso: en el proyecto de Tuya tienen que estar autorizados "IoT Core" y "Authorization Token Management", y la cuenta de Smart Life vinculada.';
-  if (c === '28841105' || c === '28841107') return 'El servicio IoT Core del proyecto venció: renovalo (gratis) en iot.tuya.com → Cloud → Cloud Services.';
   if (c === '2017' || c === '1109') return 'Parámetro inválido en la orden enviada al equipo.';
   if (c === '2008') return 'El equipo no está conectado.';
   return msg || `Error ${c} de Tuya`;

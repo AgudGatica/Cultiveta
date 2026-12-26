@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   X,
   Plus,
@@ -19,13 +19,20 @@ import { Cultivation, CultivationGrowthStage, CultivationStageName } from '../..
 import {
   STAGE_PRESETS,
   addDays,
+  flowerLightToKeep,
   formatFriendlyDate,
   getStageIcon,
   getLocalTodayDateOnly,
   isFloweringStage,
+  ownStageHours,
+  sameStage,
+  stageHoursNow,
 } from '../../../utils/growthStageUtils';
-import { indoorService } from '../../../services/indoorService';
-import { darkHoursFor } from '../../../utils/photoperiods';
+import { indoorService, useIndoors } from '../../../services/indoorService';
+import { useDevicesOverview, lightBindingFor } from '../../../services/devicesService';
+import { cycleFromLighting, cycleText, sameCycle, supercycleNote, withLightHours, type LightCycle } from '../../../utils/lightCycle';
+import { STANDARD_PRESETS, SUPERCYCLE_PRESETS, isFlowerCycle } from '../../../utils/photoperiods';
+import { LightOffNote } from './LightOffNote';
 
 interface StageConfigModalProps {
   isOpen: boolean;
@@ -60,6 +67,31 @@ export const StageConfigModal: React.FC<StageConfigModalProps> = ({
     return initialStages.map((s) => ({ ...s }));
   });
   const [activeStageName, setActiveStageName] = useState<string>(cultivation.currentStage);
+  // la luz del cultivo es la de todo su ambiente: se toca solo si acá se cambia la etapa actual o sus horas
+  const [pickedHours, setPickedHours] = useState<ReadonlySet<string>>(new Set());
+  const [templateLoaded, setTemplateLoaded] = useState(false);
+  // una etapa de 0 horas (cosecha, secado, curado) la apaga: si ahí siguen creciendo otras plantas, tampoco se toca
+  const indoor = useIndoors().find((i) => i.id === cultivation.indoorId && i.environment !== 'exterior') || null;
+  const growing = useMemo(() => indoorService.growingWith(cultivation, userId), [isOpen, indoor?.id, cultivation, userId]);
+  const devicesOverview = useDevicesOverview();
+  const plug = lightBindingFor(devicesOverview, cultivation.id) || (cultivation.indoorId ? lightBindingFor(devicesOverview, cultivation.indoorId) : null);
+  const hasLight = cultivation.type !== 'Outdoor';
+  const lightNow = hasLight && cultivation.lighting?.photoperiodHoursLight != null ? cycleFromLighting(cultivation.lighting) : null;
+  const stageChanged = !sameStage(activeStageName, cultivation.currentStage);
+  /** Las horas de cada etapa: las elegidas acá; la actual, con las de la luz; y al pasar a floración se deja la luz si ya sirve. */
+  const hoursOf = (s: CultivationGrowthStage): LightCycle | null => {
+    const own = ownStageHours(s);
+    if (!own?.lightHours || !hasLight || pickedHours.has(s.id) || !sameStage(s.name, activeStageName)) return own;
+    if (!stageChanged && !templateLoaded) return stageHoursNow(s, cultivation);
+    // una automática florece con 20/4: si se cargó esa plantilla, valen sus horas
+    if (templateLoaded && !isFlowerCycle(own.lightHours, own.darkHours)) return own;
+    return flowerLightToKeep(s.name, cultivation.lighting) ?? own;
+  };
+  const activeStage = stages.find((s) => sameStage(s.name, activeStageName));
+  const activeHours = activeStage ? hoursOf(activeStage) : null;
+  const touchesLight = hasLight && !!activeHours && (stageChanged || templateLoaded || pickedHours.has(activeStage!.id)) && !(lightNow && sameCycle(activeHours, lightNow));
+  const keepsAmbientLight = activeHours?.lightHours === 0 && growing.length > 0;
+  const newLight = touchesLight && !keepsAmbientLight ? activeHours : null;
   const [activeStageStartDate, setActiveStageStartDate] = useState<string>(
     cultivation.stageStartDate || cultivation.startDate || getLocalTodayDateOnly()
   );
@@ -114,6 +146,8 @@ export const StageConfigModal: React.FC<StageConfigModalProps> = ({
     });
 
     setStages(newStages);
+    setPickedHours(new Set());
+    setTemplateLoaded(true);
   };
 
   const handleUpdateStage = (index: number, updates: Partial<CultivationGrowthStage>) => {
@@ -188,6 +222,7 @@ export const StageConfigModal: React.FC<StageConfigModalProps> = ({
 
       const updatedStages = stages.map((st, idx) => ({
         ...st,
+        ...(idx === activeIdx && activeHours ? { photoperiodHoursLight: activeHours.lightHours, photoperiodHoursDark: activeHours.darkHours } : {}),
         isCompleted: activeIdx !== -1 && idx < activeIdx,
       }));
 
@@ -204,16 +239,8 @@ export const StageConfigModal: React.FC<StageConfigModalProps> = ({
         floweringStartDate,
       };
 
-      // Sync cultivation lighting with active stage photoperiod
-      const activeStageObj = activeIdx !== -1 ? stages[activeIdx] : null;
-      if (activeStageObj && activeStageObj.photoperiodHoursLight !== undefined && cultivation.type !== 'Outdoor') {
-        const pLight = activeStageObj.photoperiodHoursLight;
-        const pDark = darkHoursFor(pLight, activeStageObj.photoperiodHoursDark);
-        updates.lighting = {
-          ...(cultivation.lighting || { type: 'LED Quantum Board', usedWatts: 240 }),
-          photoperiodHoursLight: pLight,
-          photoperiodHoursDark: pDark,
-        };
+      if (newLight) {
+        updates.lighting = withLightHours(cultivation.lighting || { type: 'LED Quantum Board', usedWatts: 240 }, newLight.lightHours, newLight.darkHours);
       }
 
       await indoorService.saveCropUpdates(cultivation, updates, userId);
@@ -356,6 +383,8 @@ export const StageConfigModal: React.FC<StageConfigModalProps> = ({
               {stages.map((st, index) => {
                 const isActive = st.name === activeStageName;
                 const icon = getStageIcon(st.name);
+                const hours = cycleText(hoursOf(st) ?? { lightHours: 18, darkHours: 6 });
+                const offered = hours === '0/24' || [...STANDARD_PRESETS, ...SUPERCYCLE_PRESETS].some((p) => p.id === hours.replace('/', '-'));
 
                 return (
                   <div
@@ -442,28 +471,28 @@ export const StageConfigModal: React.FC<StageConfigModalProps> = ({
                         <div className="flex items-center gap-1 bg-track px-2 py-1.5 rounded-xl text-xs font-semibold text-ink border border-line max-w-full min-w-0">
                           <Sun className="w-3.5 h-3.5 text-warn-ink shrink-0" aria-hidden="true" />
                           <select
-                            value={st.photoperiodHoursLight ?? 18}
-                            onChange={(e) =>
-                              handleUpdateStage(index, {
-                                photoperiodHoursLight: parseInt(e.target.value),
-                              })
-                            }
+                            value={hours}
+                            onChange={(e) => {
+                              const [light, dark] = e.target.value.split('/').map(Number);
+                              setPickedHours((prev) => new Set(prev).add(st.id));
+                              handleUpdateStage(index, { photoperiodHoursLight: light, photoperiodHoursDark: dark });
+                            }}
                             aria-label="Horas de luz"
                             className="min-h-8 min-w-0 max-w-[13rem] truncate bg-transparent font-bold text-xs text-ink focus:outline-none cursor-pointer"
                           >
-                            <option value={18}>18/6 · Vegetativo</option>
-                            <option value={20}>20/4 · Vegetativo largo (recomendado para autoflorecientes)</option>
-                            <option value={12}>12/12 · Floración clásica</option>
-                            <option value={13}>13/11 · Floración +1 h</option>
-                            {st.photoperiodHoursLight !== undefined &&
-                              ![0, 12, 13, 18, 20].includes(st.photoperiodHoursLight) && (
-                                <option value={st.photoperiodHoursLight}>
-                                  {st.photoperiodHoursLight}/{24 - st.photoperiodHoursLight} · Actual (fuera de las opciones)
-                                </option>
-                              )}
-                            <option value={0}>0h (Oscuridad total)</option>
-                            <option disabled value="superciclo-26">13/13 · Superciclo floración 26 h (experimental, requiere enchufe Wi-Fi)</option>
-                            <option disabled value="superciclo-28">14/14 · Superciclo floración 28 h (experimental, requiere enchufe Wi-Fi)</option>
+                            {STANDARD_PRESETS.map((p) => (
+                              <option key={p.id} value={`${p.light}/${p.dark}`}>
+                                {p.light}/{p.dark} · {p.name}
+                                {p.note ? ` (${p.note})` : ''}
+                              </option>
+                            ))}
+                            {!offered && <option value={hours}>{hours} · Actual (fuera de las opciones)</option>}
+                            <option value="0/24">0h (Oscuridad total)</option>
+                            {SUPERCYCLE_PRESETS.map((p) => (
+                              <option key={p.id} value={`${p.light}/${p.dark}`} disabled={!plug && hours !== `${p.light}/${p.dark}`}>
+                                {p.light}/{p.dark} · {p.name} (experimental{plug ? '' : ', requiere enchufe Wi-Fi'})
+                              </option>
+                            ))}
                           </select>
                         </div>
 
@@ -498,6 +527,20 @@ export const StageConfigModal: React.FC<StageConfigModalProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Qué pasa con la luz al guardar: es la de todo el ambiente */}
+        {touchesLight && (
+          <div className="px-6 py-3 bg-surface border-t border-line">
+            {activeHours?.lightHours === 0 ? (
+              <LightOffNote ambientName={indoor?.name} growing={growing} applies={!keepsAmbientLight} plug={plug} />
+            ) : (
+              <p id="stages-light-note" className="text-xs font-bold text-warn-ink bg-white/70 border border-warn-line rounded-xl px-3 py-2">
+                Al guardar, la luz{indoor ? ` de ${indoor.name}` : ''} pasa{lightNow ? ` de ${cycleText(lightNow)}` : ''} a {cycleText(activeHours!)}
+                {indoor ? ' para todas sus plantas' : ''}. {supercycleNote(cultivation.lighting, activeHours!.lightHours, activeHours!.darkHours, Date.now())}
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Footer Actions */}
         <footer className="px-6 py-4 border-t border-line flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 bg-surface">
