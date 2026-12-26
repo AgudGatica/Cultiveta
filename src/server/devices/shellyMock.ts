@@ -9,10 +9,10 @@ type Out = { output: boolean; timer: { startedAt: number; duration: number; to: 
 
 export function createMockShelly(o: { now?: () => number; listWorks?: boolean } = {}) {
   const now = o.now || Date.now;
-  const devices: Record<string, { gen: number; code: string; online: boolean; outs: Out[]; tC?: number; rh?: number; battery?: number; watts?: number }> = {
+  const devices: Record<string, { gen: number; code: string; online: boolean; outs: Out[]; tC?: number; rh?: number; battery?: number; watts?: number; wakeup?: number; lastReport?: number }> = {
     a8032ab1c2d3: { gen: 2, code: 'SNSW-102P16EU', online: true, outs: [{ output: false, timer: null }, { output: false, timer: null }], watts: 0 },
     e8db84d4b2f1: { gen: 1, code: 'SHSW-1', online: true, outs: [{ output: false, timer: null }] },
-    b0b21c11aa01: { gen: 2, code: 'SNSN-0013A', online: true, outs: [], tC: 24.2, rh: 57, battery: 88 },
+    b0b21c11aa01: { gen: 2, code: 'SNSN-0013A', online: true, outs: [], tC: 24.2, rh: 57, battery: 88, wakeup: 7200 },
   };
   const state = { calls: [] as Array<{ path: string; body: any }>, listWorks: o.listWorks !== false };
   const reply = (status: number, body: any) => ({ status, ok: status < 400, json: async () => body });
@@ -35,7 +35,8 @@ export function createMockShelly(o: { now?: () => number; listWorks?: boolean } 
         meters: d.outs.map(() => ({ power: 0 })),
       };
     }
-    const st: any = { sys: { unixtime: Math.floor(now() / 1000) } };
+    // el H&T duerme: en su estado queda la hora de su último aviso
+    const st: any = { sys: { unixtime: Math.floor((d.lastReport ?? now()) / 1000), ...(d.wakeup ? { wakeup_period: d.wakeup } : {}) } };
     d.outs.forEach((x, i) => {
       st[`switch:${i}`] = { id: i, output: x.output, apower: x.output ? d.watts || 0 : 0, ...(x.timer ? { timer_started_at: x.timer.startedAt, timer_duration: x.timer.duration } : {}) };
     });
@@ -61,7 +62,7 @@ export function createMockShelly(o: { now?: () => number; listWorks?: boolean } 
     if (u.pathname === '/v2/devices/api/get') {
       return reply(
         200,
-        (body.ids || []).filter((id: string) => devices[id]).map((id: string) => ({ id, type: 'relay', code: devices[id].code, gen: devices[id].gen, online: devices[id].online ? 1 : 0, status: statusOf(id) }))
+        (body.ids || []).filter((id: string) => devices[id]).map((id: string) => ({ id, type: 'relay', code: devices[id].code, gen: `G${devices[id].gen}`, online: devices[id].online ? 1 : 0, status: statusOf(id) }))
       );
     }
     if (u.pathname === '/v2/devices/api/set/switch') {

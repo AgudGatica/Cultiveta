@@ -58,17 +58,26 @@ export const DEVICE_USES: Array<{ id: DeviceUse; title: string; text: string }> 
 
 export type ShopSection = 'enchufes' | 'sensores' | 'riego';
 
+export type ShopBrand = 'Sonoff' | 'Shelly' | 'Smart Life';
+
+/** Qué tiene que hacer la persona para conectar cada marca con Cultiveta, de la más fácil a la más difícil. */
+export const BRAND_CONNECT: Record<ShopBrand, string> = {
+  Sonoff: 'Se conecta iniciando sesión en eWeLink.',
+  Shelly: 'Se conecta copiando dos datos de la app Shelly.',
+  'Smart Life': 'Conectarlo lleva un paso técnico en la web de Tuya.',
+};
+
 export interface ShopItem {
   id: string;
   section: ShopSection;
-  brand: string;
+  brand: ShopBrand;
   name: string;
   why: string;
   /** Búsqueda en Mercado Libre. */
   query: string;
-  /** Precio orientativo en pesos [desde, hasta]. */
-  ars: [number, number];
-  install: 'Enchufar y usar' | 'Cableado básico';
+  /** Precio orientativo en pesos [desde, hasta]. Sin dato, no se muestra ninguno. */
+  ars?: [number, number];
+  install: 'Enchufar y usar' | 'Cableado básico' | 'Necesita un puente';
   /** Ideal para empezar. */
   recommended?: boolean;
 }
@@ -79,16 +88,23 @@ export const SHOP_SECTIONS: Record<ShopSection, string> = {
   riego: 'Riego',
 };
 
+/**
+ * En cada sección, primero la marca más fácil de conectar. Ojo al sumar equipos: en Argentina son 220 V y
+ * ficha tipo I (el Sonoff S31, por ejemplo, es de 120 V con ficha de Estados Unidos: no va).
+ */
 export const SHOP_ITEMS: ShopItem[] = [
-  { id: 'enchufe-medicion', section: 'enchufes', brand: 'Smart Life', name: 'Enchufe Wi-Fi con medición', why: 'Prende la luz y te dice cuánto consume. El más simple para empezar.', query: 'enchufe inteligente wifi medidor consumo', ars: [26000, 32000], install: 'Enchufar y usar', recommended: true },
-  { id: 'sonoff-mini', section: 'enchufes', brand: 'Sonoff', name: 'Sonoff Basic / Mini / S31', why: 'Barato y confiable. El S31 es enchufe; el Basic y el Mini se cablean.', query: 'sonoff basic r4 mini s31 enchufe wifi', ars: [12000, 20000], install: 'Cableado básico', recommended: true },
-  { id: 'shelly-plug', section: 'enchufes', brand: 'Shelly', name: 'Shelly Plug S', why: 'Enchufe con medición y muy buena terminación.', query: 'shelly plug s enchufe wifi medicion', ars: [18000, 26000], install: 'Enchufar y usar' },
+  { id: 'sonoff-s26', section: 'enchufes', brand: 'Sonoff', name: 'Enchufe Wi-Fi Sonoff S26', why: 'Prende y apaga la luz sin cablear nada. Pedilo de 220 V y con ficha argentina (tipo I): también se vende con fichas de otros países.', query: 'sonoff s26 enchufe wifi', install: 'Enchufar y usar', recommended: true },
+  { id: 'sonoff-mini', section: 'enchufes', brand: 'Sonoff', name: 'Sonoff Basic / Mini', why: 'Barato y confiable, pero hay que cablearlo: si no sabés de electricidad, que lo ponga un electricista.', query: 'sonoff basic r4 mini r4', ars: [12000, 20000], install: 'Cableado básico' },
+  { id: 'shelly-plug', section: 'enchufes', brand: 'Shelly', name: 'Shelly Plug S', why: 'Enchufe con medición y muy buena terminación. Viene con ficha europea: necesita un adaptador.', query: 'shelly plug s enchufe wifi medicion', ars: [18000, 26000], install: 'Enchufar y usar' },
+  { id: 'enchufe-medicion', section: 'enchufes', brand: 'Smart Life', name: 'Enchufe Wi-Fi con medición', why: 'Prende la luz y te dice cuánto consume.', query: 'enchufe inteligente wifi medidor consumo', ars: [26000, 32000], install: 'Enchufar y usar' },
   { id: 'zapatilla', section: 'enchufes', brand: 'Smart Life', name: 'Zapatilla Wi-Fi de 4 tomas', why: 'Cuatro equipos (luz, extractor, humidificador, bomba) en un solo aparato.', query: 'zapatilla regleta wifi inteligente medidor', ars: [60000, 80000], install: 'Enchufar y usar' },
-  { id: 'sensor-th', section: 'sensores', brand: 'Smart Life', name: 'Sensor de temperatura y humedad Wi-Fi', why: 'Lo mínimo para ver el ambiente sin cargarlo a mano.', query: 'sensor temperatura humedad tuya wifi', ars: [25000, 35000], install: 'Enchufar y usar', recommended: true },
-  { id: 'sonoff-th', section: 'sensores', brand: 'Sonoff', name: 'Sonoff TH Elite / SNZB-02', why: 'Buena precisión; algunos traen relé incorporado.', query: 'sonoff th elite sensor temperatura humedad', ars: [18000, 30000], install: 'Enchufar y usar' },
-  { id: 'sensor-sustrato', section: 'sensores', brand: 'Smart Life', name: 'Sensor de humedad del sustrato', why: 'Muestra cuánta agua tiene la maceta; necesario para regar por humedad.', query: 'sensor humedad sustrato suelo tuya', ars: [14000, 20000], install: 'Enchufar y usar' },
-  { id: 'bomba-enchufe', section: 'riego', brand: 'Shelly', name: 'Enchufe con medición para la bomba', why: 'Con medición detecta si la bomba trabaja en seco.', query: 'shelly plug s enchufe wifi medicion', ars: [18000, 26000], install: 'Enchufar y usar', recommended: true },
-  { id: 'valvula', section: 'riego', brand: 'Sonoff', name: 'Válvula de riego Wi-Fi', why: 'Corta sola: el riego no queda abierto si se cae el Wi-Fi.', query: 'sonoff swv valvula riego inteligente', ars: [26000, 34000], install: 'Enchufar y usar' },
+  { id: 'shelly-ht', section: 'sensores', brand: 'Shelly', name: 'Shelly H&T', why: 'Mide temperatura y humedad por Wi-Fi, sin puente. Va a pilas o por USB-C. Avisa cuando algo cambia y, si no, cada dos horas.', query: 'shelly h&t sensor temperatura humedad wifi', install: 'Enchufar y usar', recommended: true },
+  { id: 'sonoff-th', section: 'sensores', brand: 'Sonoff', name: 'Sonoff SNZB-02', why: 'Mide temperatura y humedad, a pila. No es Wi-Fi: necesita además un puente Zigbee de Sonoff, que se compra aparte.', query: 'sonoff snzb-02 sensor temperatura humedad', install: 'Necesita un puente' },
+  { id: 'sensor-th', section: 'sensores', brand: 'Smart Life', name: 'Sensor Wi-Fi de temperatura y humedad', why: 'Lo mínimo para ver el ambiente sin cargarlo a mano. No necesita puente.', query: 'sensor temperatura humedad tuya wifi', ars: [25000, 35000], install: 'Enchufar y usar' },
+  { id: 'sensor-sustrato', section: 'sensores', brand: 'Smart Life', name: 'Sonda de humedad para la maceta', why: 'Muestra cuánta agua tiene la maceta; hace falta para regar por humedad. Casi todas son Zigbee y necesitan además un puente. Cultiveta solo lee las de Smart Life.', query: 'sensor humedad suelo tuya', ars: [14000, 20000], install: 'Necesita un puente' },
+  { id: 'bomba-sonoff', section: 'riego', brand: 'Sonoff', name: 'Enchufe Sonoff S26 para la bomba', why: 'Riega los segundos que elijas y se apaga solo, aunque se corte internet. Pedilo de 220 V y con ficha argentina (tipo I).', query: 'sonoff s26 enchufe wifi', install: 'Enchufar y usar', recommended: true },
+  { id: 'bomba-enchufe', section: 'riego', brand: 'Shelly', name: 'Enchufe con medición para la bomba', why: 'Con medición detecta si la bomba trabaja en seco. Viene con ficha europea: necesita un adaptador.', query: 'shelly plug s enchufe wifi medicion', ars: [18000, 26000], install: 'Enchufar y usar' },
+  { id: 'valvula', section: 'riego', brand: 'Sonoff', name: 'Válvula de riego Sonoff SWV', why: 'Va en la canilla, a pilas. No es Wi-Fi: necesita además un puente Zigbee. Todavía no la probamos con Cultiveta.', query: 'sonoff swv valvula riego inteligente', ars: [26000, 34000], install: 'Necesita un puente' },
 ];
 
 /** Búsqueda en Mercado Libre Argentina ("enchufe wifi" → listado.mercadolibre.com.ar/enchufe-wifi). */

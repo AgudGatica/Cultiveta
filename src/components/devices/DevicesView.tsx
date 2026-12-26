@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Droplets, ExternalLink, Lightbulb, Plug, Thermometer } from 'lucide-react';
 import {
+  BRAND_CONNECT,
   DEVICE_USES,
   SHOP_ITEMS,
   SHOP_SECTIONS,
@@ -43,7 +44,7 @@ function summaryText({ state, count, down }: DevicesSummary): string {
 
 /**
  * Equipos (traído de Órbita): los equipos conectados, cómo conectar uno nuevo por marca y, si todavía
- * no hay ninguno, qué comprar. Smart Life ya se conecta de verdad; eWeLink y Shelly, más adelante.
+ * no hay ninguno, qué comprar (primero la marca más fácil de conectar).
  * Todo va dentro de tarjetas blancas: sobre el fondo de color de la página los textos no se leen.
  */
 export const DevicesView: React.FC<DevicesViewProps> = ({ focus = null, cultivations = [], showToast }) => {
@@ -120,7 +121,7 @@ export const DevicesView: React.FC<DevicesViewProps> = ({ focus = null, cultivat
         <section id="devices-shop" className={`${CARD} space-y-3`}>
           <div>
             <h2 className="text-sm font-bold text-ink">Qué comprar</h2>
-            <p className="text-xs text-ink-muted mt-1">Si todavía no tenés equipos, estos funcionan bien en una carpa.</p>
+            <p className="text-xs text-ink-muted mt-1">Si todavía no tenés equipos, estos sirven para una carpa. Primero, los más fáciles de conectar con Cultiveta.</p>
           </div>
           <div className="flex flex-wrap gap-2" role="tablist" aria-label="Tipo de equipo">
             {(['todo', 'enchufes', 'sensores', 'riego'] as const).map((s) => (
@@ -141,23 +142,26 @@ export const DevicesView: React.FC<DevicesViewProps> = ({ focus = null, cultivat
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {items.map((i) => (
               <article key={i.id} className={`shop-item ${ITEM} flex flex-col gap-2`}>
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-bold text-ink">{i.name}</p>
-                    <p className="text-xs text-ink-subtle">
-                      {i.brand} · {i.install}
-                    </p>
-                  </div>
-                  {i.recommended && (
-                    <span className="text-[11px] font-black tracking-wider uppercase bg-ok-bg border border-ok-line text-ok-ink px-1.5 py-0.5 rounded-md shrink-0">
-                      Ideal para empezar
-                    </span>
-                  )}
+                {i.recommended && (
+                  <span className="self-start text-[11px] font-black tracking-wider uppercase bg-ok-bg border border-ok-line text-ok-ink px-1.5 py-0.5 rounded-md">
+                    Ideal para empezar
+                  </span>
+                )}
+                <div>
+                  <p className="text-sm font-bold text-ink">{i.name}</p>
+                  <p className="text-xs text-ink-subtle">
+                    {i.brand} · {i.install}
+                  </p>
                 </div>
-                <p className="text-xs text-ink-muted flex-1">{i.why}</p>
-                <p className="text-xs font-bold text-ink">
-                  {formatArs(i.ars[0])} – {formatArs(i.ars[1])} <span className="font-medium text-ink-subtle">(orientativo)</span>
-                </p>
+                <div className="flex-1 space-y-1">
+                  <p className="text-xs text-ink-muted">{i.why}</p>
+                  <p className="shop-connect text-xs font-semibold text-ink">{BRAND_CONNECT[i.brand]}</p>
+                </div>
+                {i.ars && (
+                  <p className="text-xs font-bold text-ink">
+                    {formatArs(i.ars[0])} – {formatArs(i.ars[1])} <span className="font-medium text-ink-subtle">(orientativo)</span>
+                  </p>
+                )}
                 <a
                   href={mercadoLibreUrl(i.query)}
                   target="_blank"

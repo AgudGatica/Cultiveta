@@ -11,6 +11,8 @@
  * 4. Luz 18/6 en un Sonoff: bucle diario 18:00 → 12:00.
  * 5. Bomba en un Sonoff DUAL: riega con el inching del equipo y se apaga sola; sin inching no hay bomba.
  * 6. Shelly: server que no es de shelly.cloud y clave inválida se rechazan; lista Gen1, Gen2 y el H&T.
+ *    6b. El H&T duerme entre avisos: mientras avise a tiempo sigue en línea y su lectura vale; si deja de avisar, no.
+ *    6c. La generación llega como "G1" / "G2": un H&T de primera generación también se lee.
  * 7. Luz 18/6 en un Shelly: el equipo queda "dándose vuelta solo" en el próximo cambio y la revisión
  *    programa el siguiente apenas pasa uno.
  * 8. Bomba en un Shelly: toggle_after, se apaga sola.
@@ -22,7 +24,7 @@
 import { DeviceService, MemoryDeviceStore } from '../src/server/devices/deviceService';
 import { zonedToMs } from '../src/server/devices/tz';
 import { createMockEwelink, MOCK_EWELINK_APP } from '../src/server/devices/ewelinkMock';
-import { cleanShellyServer } from '../src/server/devices/shellyClient';
+import { cleanShellyServer, shellyGen, shellyStatus } from '../src/server/devices/shellyClient';
 
 let passed = 0;
 let failed = 0;
@@ -158,6 +160,38 @@ async function run() {
     assert(plus.channels.length === 2 && plus.channels.every((c: any) => c.hasCountdown) && plus.vendor === 'shelly', 'Plus 2PM: 2 salidas con toggle_after');
     assert(one.channels.length === 1 && one.channels[0].hasCountdown, 'Shelly 1 (Gen1)');
     assert(ht.sensors?.temperature === 24.2 && ht.sensors?.humidity === 57 && ht.sensors?.battery === 88, JSON.stringify(ht.sensors));
+  });
+
+  await check('6b. Shelly H&T dormido: sigue en línea mientras avise a tiempo; si deja de avisar, sin conexión', async () => {
+    const day = ar('20261031', '10:00');
+    const { svc, now } = setup(day);
+    await svc.connectShelly('u1', { mock: true });
+    const mock = svc.shellyMockOf('u1');
+    const id = 'b0b21c11aa01';
+    await svc.bind('u1', { deviceId: `shelly-${id}`, code: 'sensor', role: 'sensor_th', cultivationId: 'c1' });
+    Object.assign(mock.devices[id], { online: false, lastReport: day });
+    const at = async (min: number) => {
+      now.t = day + min * MIN;
+      const listed = (await svc.devices('u1')).find((d: any) => d.id === `shelly-${id}`) as any;
+      now.t += 2 * MIN; // pasa la pausa entre lecturas: se vuelve a leer
+      const bound = (await svc.overview('u1')).bindings.find((b: any) => b.role === 'sensor_th') as any;
+      return { listed: listed.online, bound: bound.online, t: bound.sensors?.temperature };
+    };
+    const asleep = await at(100);
+    assert(asleep.listed && asleep.bound && asleep.t === 24.2, `dormido: ${JSON.stringify(asleep)}`);
+    const gone = await at(140);
+    assert(!gone.listed && !gone.bound, `dejó de avisar: ${JSON.stringify(gone)}`);
+    // un enchufe desconectado no se da por dormido
+    Object.assign(mock.devices.a8032ab1c2d3, { online: false, wakeup: 7200, lastReport: now.t });
+    assert(!((await svc.devices('u1')).find((d: any) => d.id === 'shelly-a8032ab1c2d3') as any).online, 'enchufe sin conexión');
+  });
+
+  await check('6c. La generación llega como "G1" / "G2": un H&T de primera generación también se lee', async () => {
+    const st = { tmp: { tC: 23.5 }, hum: { value: 61 }, bat: { value: 90 } };
+    assert(shellyGen('G1', {}) === 1 && shellyGen('G3', {}) === 3 && shellyGen(2, {}) === 2, 'G1, G3 y número');
+    assert(shellyGen('GBLE', st) === 1 && shellyGen(undefined, { relays: [] }) === 1 && shellyGen('V1', { sys: {} }) === 2, 'por la forma');
+    const read = Object.fromEntries(shellyStatus(st, shellyGen('G1', st), Date.now()).map((s) => [s.code, s.value]));
+    assert(read.va_temperature === 23.5 && read.va_humidity === 61, JSON.stringify(read));
   });
 
   await check('7. Luz 18/6 en un Shelly: se da vuelta sola en cada cambio y la revisión programa el siguiente', async () => {

@@ -29,6 +29,7 @@ const MODEL_NAMES: Record<string, string> = {
   'SNSW-102P16EU': 'Shelly Plus 2PM',
   'SNPL-00112EU': 'Shelly Plus Plug S',
   'SNSN-0013A': 'Shelly Plus H&T',
+  'S3SN-0U12A': 'Shelly H&T Gen3',
 };
 const rawId = (id: string) => String(id).replace(SHELLY_PREFIX, '');
 
@@ -56,6 +57,25 @@ function friendly(code: string, status: number, messages?: string[]): string {
   if (code === 'DEVICE_NOT_FOUND') return 'Ese Shelly no está en tu cuenta de Shelly Cloud.';
   if (code === 'DEVICE_INVALID_CHANNEL') return 'Ese Shelly no tiene esa salida.';
   return `Shelly: ${messages?.[0] || code || `error ${status}`}.`;
+}
+
+/** La generación viene como "G1", "G2"… ("GBLE" o "V1" en otros equipos). Si no se entiende, se ve por la forma del estado. */
+export function shellyGen(raw: unknown, st: any): number {
+  const m = /^G?(\d+)$/i.exec(String(raw ?? ''));
+  if (m) return +m[1];
+  return st && typeof st === 'object' && ('relays' in st || 'tmp' in st) ? 1 : 2;
+}
+
+const WAKE_MARGIN_S = 10 * 60;
+/**
+ * Un equipo a pilas (el H&T) duerme entre aviso y aviso, y la nube puede darlo por desconectado mientras tanto.
+ * Él mismo dice cada cuánto se despierta (wakeup_period) y la hora de su último aviso (unixtime): si está dentro
+ * de ese plazo, anda. Avisa antes si algo cambia, así que lo último que dijo sigue valiendo.
+ */
+export function shellyAsleep(st: any, nowMs: number): boolean {
+  const period = st?.sys?.wakeup_period;
+  const at = st?.sys?.unixtime;
+  return Number.isFinite(period) && period > 0 && Number.isFinite(at) && nowMs / 1000 - at <= period + WAKE_MARGIN_S;
 }
 
 /** Estado de un Shelly (Gen1 o Gen2+) en el formato de Tuya. */
@@ -164,13 +184,13 @@ export class ShellyCloud implements DeviceCloud {
     const model = MODEL_NAMES[code] || code;
     const name = info?.name || this.names[id] || `${model} · ${id.slice(-4)}`;
     this.names[id] = name;
-    return { id: SHELLY_PREFIX + id, name, product_name: model, online, category: relay ? 'cz' : 'wsdcg', update_time: Math.floor(this.now() / 1000), status, gen };
+    return { id: SHELLY_PREFIX + id, name, product_name: model, online: online || (!relay && shellyAsleep(st, this.now())), category: relay ? 'cz' : 'wsdcg', update_time: Math.floor(this.now() / 1000), status, gen };
   }
   private async getMany(ids: string[]) {
     const out: any[] = [];
     for (let i = 0; i < ids.length; i += 10) {
       const r = await this.v2('/v2/devices/api/get', { ids: ids.slice(i, i + 10), select: ['status'] });
-      for (const d of Array.isArray(r) ? r : []) out.push(this.toDevice(String(d.id), +d.gen || 2, !!d.online, d.status, { code: d.code, type: d.type }));
+      for (const d of Array.isArray(r) ? r : []) out.push(this.toDevice(String(d.id), shellyGen(d.gen, d.status), !!d.online, d.status, { code: d.code, type: d.type }));
     }
     return out;
   }
@@ -184,7 +204,7 @@ export class ShellyCloud implements DeviceCloud {
       const map = r?.data?.devices_status || {};
       all = Object.entries<any>(map).map(([id, st]) => {
         const info = st?._dev_info || {};
-        return this.toDevice(String(info.id || id), +info.gen || (st && 'relays' in st ? 1 : 2), info.online !== false, st, info);
+        return this.toDevice(String(info.id || id), shellyGen(info.gen, st), info.online !== false, st, info);
       });
     } catch (e: any) {
       failed = e;

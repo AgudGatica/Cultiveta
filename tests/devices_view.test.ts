@@ -5,6 +5,7 @@
  *
  * 1. Ruta: /equipos abre Equipos y Equipos vuelve a /equipos.
  * 2. Sin equipos: lo dice, las tres marcas (Smart Life, eWeLink y Shelly) se conectan y está la guía de Qué comprar.
+ *    2b. Primero la marca más fácil de conectar (Sonoff; en sensores, el Shelly, que no pide puente), arriba y en Qué comprar, y cada equipo dice cómo se conecta.
  * 3. Llegando desde el ambiente: se resalta el sensor y Qué comprar muestra sensores.
  * 4. Los enlaces de compra son búsquedas de Mercado Libre Argentina que se abren aparte.
  * 5. El menú "Más" del celular tiene Equipos.
@@ -20,7 +21,7 @@ import { createRoot } from 'react-dom/client';
 import { parseAppRoute, pathForView } from '../src/appRoutes';
 import { DevicesView } from '../src/components/devices/DevicesView';
 import { MobileNav } from '../src/components/common/MobileNav';
-import { mercadoLibreUrl, SHOP_ITEMS } from '../src/data/deviceCatalog';
+import { BRAND_CONNECT, mercadoLibreUrl, SHOP_ITEMS, SHOP_SECTIONS } from '../src/data/deviceCatalog';
 import { devicesService } from '../src/services/devicesService';
 
 let passed = 0;
@@ -52,7 +53,7 @@ async function mount(element: React.ReactElement) {
 }
 
 /** El servidor contesta que no hay ninguna marca conectada. */
-async function withNoBrands(fn: (flush: () => Promise<void>) => Promise<void>) {
+async function withNoBrands(fn: (flush: () => Promise<void>) => Promise<void>, ewelinkAvailable = false) {
   const realFetch = globalThis.fetch;
   (globalThis as any).fetch = async (url: string) => ({
     ok: true,
@@ -61,7 +62,7 @@ async function withNoBrands(fn: (flush: () => Promise<void>) => Promise<void>) {
       String(url).endsWith('/api/devices/status')
         ? {
             tuya: { connected: false, mock: false, region: null, accessId: '' },
-            ewelink: { connected: false, mock: false, region: null, available: false },
+            ewelink: { connected: false, mock: false, region: null, available: ewelinkAvailable },
             shelly: { connected: false, mock: false, server: null, ids: [] },
             regions: { us: 'Western America' },
           }
@@ -98,6 +99,41 @@ async function run() {
     assert(container.querySelectorAll('.shop-item').length === SHOP_ITEMS.length, 'todos los equipos para comprar');
     await unmount();
   }));
+
+  await check('2b. Primero la marca más fácil de conectar, arriba y en Qué comprar', async () => {
+    await withNoBrands(async (flush) => {
+      const { container, unmount } = await mount(React.createElement(DevicesView, {}));
+      await flush();
+      const order = [...container.querySelectorAll('[id^="device-brand-"][data-connected]')].map((x) => x.id.replace('device-brand-', ''));
+      assert(order.join() === 'ewelink,shelly,tuya', `orden: ${order.join()}`);
+      assert(/La más fácil/.test(container.querySelector('#device-brand-ewelink')?.textContent || ''), 'Sonoff dice que es la más fácil');
+      const tuya = container.querySelector('#device-brand-tuya')?.textContent || '';
+      assert(/paso técnico/.test(tuya) && !/La más fácil/.test(tuya), `Smart Life avisa: ${tuya}`);
+      const cards = [...container.querySelectorAll('.shop-item')];
+      cards.forEach((c, i) => {
+        const item = SHOP_ITEMS[i];
+        assert(c.querySelector('.shop-connect')?.textContent === BRAND_CONNECT[item.brand], `${item.id}: cómo se conecta`);
+        assert(/\$/.test(c.textContent || '') === !!item.ars, `${item.id}: el precio solo si hay dato`);
+      });
+      await unmount();
+    }, true);
+    // sin la app de eWeLink en el servidor no se promete que es la más fácil
+    await withNoBrands(async (flush) => {
+      const { container, unmount } = await mount(React.createElement(DevicesView, {}));
+      await flush();
+      assert(!container.querySelector('#device-brand-easiest'), 'sin eWeLink habilitado, sin cartel');
+      await unmount();
+    });
+    const first = { enchufes: 'Sonoff', sensores: 'Shelly', riego: 'Sonoff' };
+    for (const section of Object.keys(SHOP_SECTIONS) as Array<keyof typeof first>) {
+      const item = SHOP_ITEMS.find((i) => i.section === section)!;
+      assert(item.brand === first[section] && !!item.recommended && item.install === 'Enchufar y usar', `${section}: primero ${item.id}`);
+    }
+    assert(SHOP_ITEMS.every((i) => !i.recommended || i.install !== 'Necesita un puente'), 'lo que pide un puente no es "Ideal para empezar"');
+    assert(SHOP_ITEMS.every((i) => !i.recommended || i.brand !== 'Smart Life'), 'Smart Life no es "Ideal para empezar"');
+    // el S31 es de 120 V con ficha de Estados Unidos
+    assert(SHOP_ITEMS.every((i) => !/s31/i.test(`${i.name} ${i.why} ${i.query}`)), 'sin el S31');
+  });
 
   await check('3. Desde el ambiente: se resalta el sensor y se ven sensores para comprar', () => withNoBrands(async (flush) => {
     const { container, unmount } = await mount(React.createElement(DevicesView, { focus: 'ambiente' }));

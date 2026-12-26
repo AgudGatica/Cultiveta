@@ -29,7 +29,8 @@ const FIELD = 'min-h-11 px-3 rounded-2xl bg-white border border-line text-sm tex
 const ITEM = 'bg-surface rounded-3xl p-4 border border-line';
 const CARD = 'bg-white rounded-[28px] p-5 sm:p-6 border border-line shadow-2xs';
 const VENDOR_TITLE: Record<DeviceVendor, string> = { tuya: 'Smart Life / Tuya', ewelink: 'Sonoff / eWeLink', shelly: 'Shelly' };
-const VENDORS: DeviceVendor[] = ['tuya', 'ewelink', 'shelly'];
+/** De la más fácil de conectar a la más difícil. */
+const VENDORS: DeviceVendor[] = ['ewelink', 'shelly', 'tuya'];
 const SMALL = 'min-h-9 px-2 rounded-xl bg-white border border-line text-xs text-ink';
 
 /** Cómo sumar otro equipo de una marca que ya está conectada: se agrega en su app y aparece solo. */
@@ -360,7 +361,14 @@ export const SmartLifePanel: React.FC<SmartLifePanelProps> = ({ cultivations, sh
       <div id={`device-brand-${v}`} data-connected={connected ? 'true' : 'false'} className={`${ITEM} space-y-3`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
-            <p className="text-sm font-bold text-ink">{VENDOR_TITLE[v]}</p>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <p className="text-sm font-bold text-ink">{VENDOR_TITLE[v]}</p>
+              {v === 'ewelink' && !anyConnected && st?.ewelink?.available && (
+                <span id="device-brand-easiest" className="text-[11px] font-black tracking-wider uppercase bg-ok-bg border border-ok-line text-ok-ink px-1.5 py-0.5 rounded-md">
+                  La más fácil
+                </span>
+              )}
+            </div>
             <p className={`text-xs ${!connected ? 'text-ink-muted' : listErrors[v] ? 'text-error font-bold' : 'text-ok-ink font-bold'}`}>{connected && listErrors[v] ? 'Conectado, pero no responde' : connected || desc}</p>
           </div>
           {connected ? (
@@ -381,6 +389,9 @@ export const SmartLifePanel: React.FC<SmartLifePanelProps> = ({ cultivations, sh
 
   const tuyaForm = st && (
     <div id="smartlife-connect" className="space-y-3">
+      <p className="text-xs text-ink">
+        <b>Hacelo desde una computadora</b> y con el celular a mano: en el paso 4 hay que escanear un código QR con la app Smart Life.
+      </p>
       <ol className="list-decimal pl-5 space-y-1.5 text-xs text-ink-muted">
         <li>
           Entrá a{' '}
@@ -495,9 +506,9 @@ export const SmartLifePanel: React.FC<SmartLifePanelProps> = ({ cultivations, sh
 
   const brandRow = (v: DeviceVendor) => (
     <React.Fragment key={v}>
-      {v === 'tuya' && brand('tuya', 'Enchufes, zapatillas y sensores de la app Smart Life o Tuya.', tuyaForm)}
-      {v === 'ewelink' && brand('ewelink', 'Relés, enchufes y sensores Sonoff de la app eWeLink.', ewelinkForm)}
-      {v === 'shelly' && brand('shelly', 'Enchufes, relés y sensores Shelly, por la nube de Shelly.', shellyFormEl)}
+      {v === 'tuya' && brand('tuya', 'Enchufes, zapatillas y sensores de la app Smart Life o Tuya. Lleva un paso técnico: crear un proyecto gratis en la web de Tuya.', tuyaForm)}
+      {v === 'ewelink' && brand('ewelink', 'Relés, enchufes y sensores Sonoff de la app eWeLink. Solo iniciás sesión.', ewelinkForm)}
+      {v === 'shelly' && brand('shelly', 'Enchufes, relés y sensores Shelly. Copiás dos datos de la app Shelly.', shellyFormEl)}
     </React.Fragment>
   );
 
@@ -519,7 +530,7 @@ export const SmartLifePanel: React.FC<SmartLifePanelProps> = ({ cultivations, sh
           <h2 className="text-sm font-bold text-ink">{anyConnected ? 'Sumar equipos' : 'Conectar un equipo nuevo'}</h2>
           {!anyConnected && (
             <p className="text-xs text-ink-muted mt-1">
-              Cada equipo se agrega primero en la app de su marca (Smart Life, eWeLink o Shelly). Después se conecta la marca acá y cada toma o sensor se asigna a un ambiente o cultivo.
+              Cada equipo se agrega primero en la app de su marca (eWeLink, Shelly o Smart Life). Después se conecta la marca acá y cada toma o sensor se asigna a un ambiente o cultivo.
             </p>
           )}
         </div>
